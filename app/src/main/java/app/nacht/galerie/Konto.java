@@ -81,6 +81,16 @@ final class Konto {
         }
     }
 
+    /** Angefangene, noch nicht hochgeladene Dateien. Sie kommen beim nächsten Mal zuletzt, damit eine schwierige nicht alle anderen aufhält. */
+    java.util.Set<String> hinten() {
+        return new java.util.HashSet<>(p.getStringSet("hinten", java.util.Collections.emptySet()));
+    }
+
+    void hinten(String id, boolean an) {
+        java.util.Set<String> s = hinten();
+        if (an ? s.add(id) : s.remove(id)) p.edit().putStringSet("hinten", s).apply();
+    }
+
     void vergessen() {
         synchronized (SPERRE) {
             p.edit().clear().apply();

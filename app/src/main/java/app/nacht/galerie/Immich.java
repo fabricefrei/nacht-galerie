@@ -122,6 +122,28 @@ class Immich {
         return version;
     }
 
+    /** Antwortet der Server gerade? Fragt bis zu dreimal nach, damit ein kurzer Aussetzer im WLAN nicht zählt. */
+    boolean erreichbar() {
+        for (int i = 0; i < 3; i++) {
+            try {
+                if (i > 0) Thread.sleep(i * 2000L);
+                HttpURLConnection c = auf("GET", "/server/version");
+                c.setReadTimeout(10000);
+                try (InputStream in = pruefen(c).getInputStream()) {
+                    // Die Anmeldeseite eines fremden WLANs antwortet auch, aber nicht so
+                    return new JSONObject(text(in)).has("major");
+                } finally {
+                    c.disconnect();
+                }
+            } catch (InterruptedException e) {
+                return false;
+            } catch (IOException | JSONException e) {
+                // Nächster Versuch
+            }
+        }
+        return false;
+    }
+
     /** Prüft Adresse und Schlüssel. */
     int testen() throws IOException, JSONException {
         int v = version();
