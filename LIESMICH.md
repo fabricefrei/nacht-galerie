@@ -10,6 +10,7 @@ Wir arbeiten zu zweit an der App. Hier steht, wer wann was gemacht hat, das Neue
 
 | Datum | Wer | Was |
 |---|---|---|
+| 23.12.2026 | Dirk | Skriptfehler behoben, der beim Start manchmal im Protokoll stand, weil die Bildschirmränder vor der Seite bereit waren |
 | 23.12.2026 | Dirk | Stichworte werden mit den Tags von Immich in beide Richtungen abgeglichen, der API-Schlüssel braucht dafür tag.read, tag.create und tag.asset |
 | 23.12.2026 | Dirk | Hochladen macht nach einem Abbruch bei einer Datei mit den übrigen weiter |
 | 23.12.2026 | Dirk | Favoriten von Fotos, die auf dem Handy und auf Immich liegen, werden in beide Richtungen abgeglichen |

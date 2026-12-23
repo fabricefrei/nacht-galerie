@@ -106,7 +106,8 @@ public class MainActivity extends Activity implements Medien.Fenster {
             int tastatur = i.getInsets(WindowInsets.Type.ime()).bottom;
             v.setPadding(0, 0, 0, tastatur);
             float d = getResources().getDisplayMetrics().density;
-            raender = String.format(Locale.ROOT, "document.documentElement.style.cssText='--ro:%.1fpx;--ru:%.1fpx;--rl:%.1fpx;--rr:%.1fpx'",
+            // Die Ränder können vor der Seite da sein, onPageFinished setzt sie dann nochmals
+            raender = String.format(Locale.ROOT, "document.documentElement&&(document.documentElement.style.cssText='--ro:%.1fpx;--ru:%.1fpx;--rl:%.1fpx;--rr:%.1fpx')",
                     r.top / d, (tastatur > 0 ? 0 : r.bottom) / d, r.left / d, r.right / d);
             js(raender);
             return WindowInsets.CONSUMED;
