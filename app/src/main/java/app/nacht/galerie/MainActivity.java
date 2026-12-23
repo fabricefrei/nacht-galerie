@@ -15,6 +15,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.DocumentsContract;
 import android.provider.MediaStore;
 import android.provider.Settings;
 import android.view.View;
@@ -36,10 +37,12 @@ import java.util.concurrent.CompletableFuture;
 public class MainActivity extends Activity implements Medien.Fenster {
     private static final int RECHTE = 1;
     private static final int ANFRAGE = 2;
+    private static final int DATEI = 3;
     private final Handler haupt = new Handler(Looper.getMainLooper());
     private final Object einzeln = new Object();
     private final Runnable melden = () -> js("window.neuLaden&&neuLaden()");
     private volatile CompletableFuture<Boolean> offen;
+    private volatile CompletableFuture<Uri> dateiOffen;
     private MiniServer server;
     private WebView web;
     private String raender = "";
@@ -267,10 +270,37 @@ public class MainActivity extends Activity implements Medien.Fenster {
     }
 
     @Override
+    public Uri datei(boolean speichern, String name) throws Exception {
+        synchronized (einzeln) {
+            CompletableFuture<Uri> f = new CompletableFuture<>();
+            dateiOffen = f;
+            // Beim Öffnen alle Dateien zeigen: Manche Ablagen melden für JSON einen anderen Typ
+            Intent i = new Intent(speichern ? Intent.ACTION_CREATE_DOCUMENT : Intent.ACTION_OPEN_DOCUMENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE).setType(speichern ? "application/json" : "*/*");
+            if (speichern) i.putExtra(Intent.EXTRA_TITLE, name);
+            else i.putExtra(DocumentsContract.EXTRA_INITIAL_URI, DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Documents/Nacht Galerie"));
+            runOnUiThread(() -> {
+                try {
+                    startActivityForResult(i, DATEI);
+                } catch (RuntimeException e) {
+                    f.completeExceptionally(e);
+                }
+            });
+            try {
+                return f.get();
+            } catch (java.util.concurrent.ExecutionException e) {
+                throw new IOException("Auf diesem Handy fehlt eine App zum Auswählen von Dateien");
+            }
+        }
+    }
+
+    @Override
     protected void onActivityResult(int nr, int ergebnis, Intent daten) {
         super.onActivityResult(nr, ergebnis, daten);
         CompletableFuture<Boolean> f = offen;
         if (nr == ANFRAGE && f != null) f.complete(ergebnis == RESULT_OK);
+        CompletableFuture<Uri> d = dateiOffen;
+        if (nr == DATEI && d != null) d.complete(ergebnis == RESULT_OK && daten != null ? daten.getData() : null);
     }
 
     private void starte(Intent i) {
@@ -338,6 +368,8 @@ public class MainActivity extends Activity implements Medien.Fenster {
         haupt.removeCallbacksAndMessages(null);
         CompletableFuture<Boolean> f = offen;
         if (f != null) f.complete(false);
+        CompletableFuture<Uri> d = dateiOffen;
+        if (d != null) d.complete(null);
         if (server != null) server.stopp();
         if (web != null) web.destroy();
         super.onDestroy();

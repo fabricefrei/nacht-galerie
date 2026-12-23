@@ -22,12 +22,14 @@ Git ignoriert beide Dateien. Ohne sie wird die Release-Version nicht signiert.
 - `MainActivity.java`: Fenster, Rechte, Teilen, Zurück-Taste
 - `Medien.java`: Bilder lesen, sichern, Papierkorb (MediaStore)
 - `Immich.java`, `Konto.java`, `Hochladen.java`: Server, Einstellungen, Hochladen im Hintergrund
+- `Sicherung.java`, `assets/sicherung.js`: Favoriten, Stichworte, Alben und Bearbeitungswerte sichern und wiederherstellen
 - `MiniServer.java`: gibt der Oberfläche Bilder, nur auf 127.0.0.1 und mit Zufallsschlüssel
 - `assets/`: Oberfläche, Editor und RAW-Decoder. Farbprofile der Kameras stammen aus LibRaw.
 
 ## Daten
 - Originale werden nie verändert. Bearbeitungen liegen in «Pictures/Nacht Galerie», bei Serverbildern als neues Bild auf Immich.
 - Der API-Schlüssel liegt im privaten Speicher der App und geht nur an die eingetragene Adresse.
+- Favoriten, Stichworte, Alben aus der App und Bearbeitungswerte sichert die App nach jeder Änderung als JSON-Datei in «Documents/Nacht Galerie», je Tag eine, die letzten sieben bleiben. Unter «Mehr», «Sicherung» lässt sie sich auch anderswo speichern und nach einer Neuinstallation oder auf einem neuen Handy wiederherstellen. Bilder werden dabei an Name, Grösse, Zeit und Immich-Kennung erkannt.
 
 
 ## Karte
