@@ -296,7 +296,8 @@ final class Medien implements MiniServer.Quelle {
                 break;
             case "abgleich": {
                 Immich im = o.immich();
-                Konto.schreiben(o.liste(), im.liste());
+                long seit = System.nanoTime();
+                o.listeSchreiben(im.liste(), seit);
                 im.aufraeumen(400_000_000L);
                 alben(o, im);
                 break;
@@ -322,6 +323,7 @@ final class Medien implements MiniServer.Quelle {
                 break;
             case "favorit":
                 o.immich().favorit(kennungen(q), q.getBoolean("an"));
+                o.herzen(q.getJSONArray("ids"), q.getBoolean("an"));
                 break;
             case "laden":
                 return MiniServer.Antwort.json(new JSONObject().put("id", aufsHandy(o, q)).toString());
