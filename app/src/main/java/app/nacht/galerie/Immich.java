@@ -1,0 +1,551 @@
+package app.nacht.galerie;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.FilterInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.List;
+import java.util.regex.Pattern;
+
+/** Verbindung zu einem Immich-Server (Version 2 bis 4). Ohne Android-Klassen, damit sie sich einzeln testen lässt. */
+class Immich {
+    interface Oeffner {
+        InputStream oeffne() throws IOException;
+    }
+
+    static final class Fehler extends IOException {
+        final int code;
+
+        Fehler(int code, String text) {
+            super(text);
+            this.code = code;
+        }
+    }
+
+    private static final Pattern UUID = Pattern.compile("[0-9a-fA-F-]{36}");
+    final String basis;
+    private final String schluessel;
+    private final File ablage;
+    private volatile int version;
+
+    Immich(String adresse, String schluessel, File ablage) {
+        this.basis = adresse;
+        this.schluessel = schluessel;
+        this.ablage = ablage;
+    }
+
+    /** Macht aus "nas:2283/" ein "http://nas:2283/api". */
+    static String adresse(String s) {
+        s = s.trim();
+        if (!s.matches("(?i)https?://.*")) s = "http://" + s;
+        while (s.endsWith("/")) s = s.substring(0, s.length() - 1);
+        return s.endsWith("/api") ? s : s + "/api";
+    }
+
+    private HttpURLConnection auf(String methode, String pfad) throws IOException {
+        HttpURLConnection c = (HttpURLConnection) new URL(basis + pfad).openConnection();
+        c.setConnectTimeout(8000);
+        c.setReadTimeout(60000);
+        // Den API-Schlüssel nie an eine andere Adresse weiterreichen.
+        c.setInstanceFollowRedirects(false);
+        c.setRequestMethod(methode);
+        c.setRequestProperty("x-api-key", schluessel);
+        c.setRequestProperty("Accept", "application/json, */*");
+        return c;
+    }
+
+    private static HttpURLConnection pruefen(HttpURLConnection c) throws IOException {
+        int code = c.getResponseCode();
+        if (code >= 200 && code < 300) return c;
+        String t = "";
+        try (InputStream e = c.getErrorStream()) {
+            if (e != null) t = text(e);
+        } catch (IOException ignoriert) {
+        }
+        c.disconnect();
+        if (code == 401) throw new Fehler(code, "Der API-Schlüssel stimmt nicht");
+        if (code == 403) throw new Fehler(code, "Dem API-Schlüssel fehlt eine Berechtigung" + recht(t));
+        if (code >= 300 && code < 400) throw new Fehler(code, "Der Server leitet weiter, gib die endgültige Adresse ein (oft https statt http)");
+        throw new Fehler(code, "Immich meldet Fehler " + code + (t.isEmpty() ? "" : ": " + (t.length() > 200 ? t.substring(0, 200) : t)));
+    }
+
+    private static String recht(String t) {
+        java.util.regex.Matcher m = Pattern.compile("[a-zA-Z]+\\.[a-zA-Z]+").matcher(t);
+        return m.find() ? ": " + m.group() : "";
+    }
+
+    String json(String methode, String pfad, JSONObject inhalt) throws IOException {
+        HttpURLConnection c = auf(methode, pfad);
+        try {
+            if (inhalt != null) {
+                byte[] b = inhalt.toString().getBytes(StandardCharsets.UTF_8);
+                c.setDoOutput(true);
+                c.setRequestProperty("Content-Type", "application/json");
+                c.setFixedLengthStreamingMode(b.length);
+                try (OutputStream o = c.getOutputStream()) {
+                    o.write(b);
+                }
+            }
+            pruefen(c);
+            wegBis = 0;
+            try (InputStream in = c.getInputStream()) {
+                return text(in);
+            }
+        } finally {
+            c.disconnect();
+        }
+    }
+
+    int version() throws IOException {
+        if (version == 0) {
+            try {
+                version = new JSONObject(json("GET", "/server/version", null)).getInt("major");
+            } catch (JSONException e) {
+                throw new IOException("Unter dieser Adresse antwortet kein Immich");
+            }
+        }
+        return version;
+    }
+
+    /** Prüft Adresse und Schlüssel. */
+    int testen() throws IOException, JSONException {
+        int v = version();
+        json("POST", "/search/metadata", new JSONObject().put("size", 1));
+        return v;
+    }
+
+    /** Alle Fotos und Videos der Zeitleiste, im gleichen Aufbau wie Medien.liste(), dazu Favorit und Prüfsumme. */
+    String liste() throws IOException, JSONException {
+        return sammeln(null);
+    }
+
+    /** Inhalt eines Albums, auch Fotos von anderen. Gleicher Aufbau wie liste(), am Ende dazu der Besitzer. */
+    String album(String album) throws IOException, JSONException {
+        if (version() >= 3) return sammeln(id(album));
+        // Ältere Versionen finden über die Suche nur eigene Fotos, liefern sie dafür mit dem Album
+        StringBuilder o = new StringBuilder("[");
+        JSONArray l = new JSONObject(json("GET", "/albums/" + id(album), null)).optJSONArray("assets");
+        if (l != null) zeilen(l, o, true);
+        return o.append(']').toString();
+    }
+
+    private String sammeln(String album) throws IOException, JSONException {
+        StringBuilder o = new StringBuilder("[");
+        Object seite = 1;
+        String marke = null;
+        boolean daten = true;
+        for (int runde = 0; runde < 2000; runde++) {
+            JSONObject q = new JSONObject().put("size", 1000);
+            if (album == null) q.put("visibility", "timeline");
+            else q.put("albumIds", new JSONArray().put(album));
+            if (daten) q.put("withExif", true);
+            if (marke != null) q.put("cursor", marke);
+            else q.put("page", seite);
+            JSONObject a;
+            try {
+                a = new JSONObject(json("POST", "/search/metadata", q)).getJSONObject("assets");
+            } catch (Fehler e) {
+                if (e.code != 400 || !daten) throw e;
+                // Kennt eine Version den Zusatz nicht, geht es ohne Kamera und Ort weiter
+                daten = false;
+                continue;
+            }
+            zeilen(a.getJSONArray("items"), o, album != null);
+            String n = a.isNull("nextPage") ? "" : a.optString("nextPage", "");
+            String m = a.isNull("nextCursor") ? "" : a.optString("nextCursor", "");
+            if (!n.isEmpty() && marke == null) seite = Integer.parseInt(n);
+            else if (!m.isEmpty()) marke = m;
+            else break;
+        }
+        return o.append(']').toString();
+    }
+
+    private static JSONObject person(JSONObject u) throws JSONException {
+        String n = u.isNull("name") ? "" : u.optString("name").trim();
+        return new JSONObject().put("id", u.getString("id")).put("n", n.isEmpty() ? u.optString("email", "?") : n);
+    }
+
+    /** Personen mit einem Konto auf diesem Server. */
+    String leute() throws IOException, JSONException {
+        JSONArray a = new JSONArray(json("GET", "/users", null));
+        JSONArray o = new JSONArray();
+        for (int i = 0; i < a.length(); i++) o.put(person(a.getJSONObject(i)).put("m", a.getJSONObject(i).optString("email")));
+        return o.toString();
+    }
+
+    /** Alle Alben, eigene und mit mir geteilte. */
+    JSONObject alben() throws IOException, JSONException {
+        boolean alt = version() < 3;
+        String ich = "";
+        try {
+            ich = new JSONObject(json("GET", "/users/me", null)).getString("id");
+        } catch (Fehler e) {
+            if (e.code != 403) throw e;
+            // Ohne das Recht user.read lässt es sich unten meist aus den eigenen Alben ablesen
+        }
+        java.util.Map<String, JSONObject> alle = new java.util.LinkedHashMap<>();
+        for (String w : alt ? new String[]{"/albums", "/albums?shared=true"} : new String[]{"/albums"}) {
+            JSONArray l = new JSONArray(json("GET", w, null));
+            for (int i = 0; i < l.length(); i++) {
+                JSONObject a = l.getJSONObject(i);
+                alle.putIfAbsent(a.getString("id"), a);
+                // Ohne Zusatz listen ältere Versionen nur eigene Alben
+                if (alt && ich.isEmpty() && w.equals("/albums")) ich = a.optString("ownerId");
+                if (!alt && ich.isEmpty() && a.getJSONArray("albumUsers").length() == 1) ich = a.getJSONArray("albumUsers").getJSONObject(0).getJSONObject("user").getString("id");
+            }
+        }
+        JSONArray o = new JSONArray();
+        for (JSONObject a : alle.values()) {
+            JSONObject besitzer = a.optJSONObject("owner");
+            JSONArray leute = new JSONArray();
+            String rolle = "viewer";
+            JSONArray l = a.getJSONArray("albumUsers");
+            for (int i = 0; i < l.length(); i++) {
+                JSONObject u = l.getJSONObject(i);
+                String r = u.optString("role");
+                if (r.equals("owner")) {
+                    besitzer = u.getJSONObject("user");
+                    continue;
+                }
+                JSONObject p = person(u.getJSONObject("user")).put("r", r);
+                if (p.getString("id").equals(ich)) rolle = r;
+                leute.put(p);
+            }
+            if (besitzer == null) continue;
+            JSONObject b = person(besitzer);
+            if (b.getString("id").equals(ich)) rolle = "owner";
+            o.put(new JSONObject().put("id", a.getString("id")).put("n", a.optString("albumName")).put("zahl", a.optInt("assetCount"))
+                    .put("titel", a.isNull("albumThumbnailAssetId") ? "" : a.optString("albumThumbnailAssetId")).put("neu", a.optString("updatedAt"))
+                    .put("besitzer", b.getString("id")).put("bn", b.getString("n")).put("leute", leute).put("rolle", rolle));
+        }
+        return new JSONObject().put("ich", ich).put("alben", o);
+    }
+
+    /** Eine Änderung an einem Album. Bei Bildern kommt zurück, wie viele neu sind, schon da waren oder nicht erlaubt sind. */
+    JSONObject albumTu(JSONObject q) throws IOException, JSONException {
+        String was = q.getString("tu");
+        JSONObject erg = new JSONObject();
+        if (was.equals("neu")) {
+            JSONObject a = new JSONObject(json("POST", "/albums", new JSONObject().put("albumName", q.getString("name"))));
+            erg.put("id", a.getString("id"));
+            if (q.getJSONArray("ids").length() > 0) bilder("PUT", a.getString("id"), q.getJSONArray("ids"), erg);
+            return erg;
+        }
+        String pfad = "/albums/" + id(q.getString("id"));
+        switch (was) {
+            case "name":
+                json("PATCH", pfad, new JSONObject().put("albumName", q.getString("name")));
+                break;
+            case "weg":
+                json("DELETE", pfad, null);
+                break;
+            case "rein":
+                bilder("PUT", q.getString("id"), q.getJSONArray("ids"), erg);
+                break;
+            case "raus":
+                bilder("DELETE", q.getString("id"), q.getJSONArray("ids"), erg);
+                break;
+            case "teilen":
+                json("PUT", pfad + "/users", new JSONObject().put("albumUsers", new JSONArray().put(new JSONObject().put("userId", id(q.getString("user"))).put("role", rolle(q)))));
+                break;
+            case "rolle":
+                json("PUT", pfad + "/user/" + id(q.getString("user")), new JSONObject().put("role", rolle(q)));
+                break;
+            case "entteilen":
+                json("DELETE", pfad + "/user/" + id(q.getString("user")), null);
+                break;
+            default:
+                throw new IOException("Unbekannte Änderung");
+        }
+        return erg;
+    }
+
+    private static String rolle(JSONObject q) throws JSONException {
+        return "editor".equals(q.getString("rolle")) ? "editor" : "viewer";
+    }
+
+    private void bilder(String methode, String album, JSONArray ids, JSONObject erg) throws IOException, JSONException {
+        int neu = 0;
+        int schon = 0;
+        int nein = 0;
+        for (int von = 0; von < ids.length(); von += 500) {
+            JSONArray teil = new JSONArray();
+            // Vor jeder Kennung steht in der App ein i
+            for (int i = von; i < Math.min(ids.length(), von + 500); i++) teil.put(id(ids.getString(i).substring(1)));
+            JSONArray a = new JSONArray(json(methode, "/albums/" + id(album) + "/assets", new JSONObject().put("ids", teil)));
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject e = a.getJSONObject(i);
+                if (e.getBoolean("success")) neu++;
+                else if (e.optString("error").equals("duplicate")) schon++;
+                else nein++;
+            }
+        }
+        erg.put("neu", neu).put("schon", schon).put("nein", nein);
+    }
+
+    /** Bildsuche von Immich ("Hund im Schnee"). Gibt nur die Kennungen zurück. */
+    String suche(String text) throws IOException, JSONException {
+        JSONObject q = new JSONObject().put("query", text).put("size", 100).put("visibility", "timeline");
+        JSONArray a = new JSONObject(json("POST", "/search/smart", q)).getJSONObject("assets").getJSONArray("items");
+        JSONArray o = new JSONArray();
+        for (int i = 0; i < a.length(); i++) o.put(a.getJSONObject(i).getString("id"));
+        return o.toString();
+    }
+
+    private static void zeilen(JSONArray l, StringBuilder o, boolean album) throws JSONException {
+        for (int i = 0; i < l.length(); i++) {
+            JSONObject a = l.getJSONObject(i);
+            String typ = a.optString("type");
+            if (!"IMAGE".equals(typ) && !"VIDEO".equals(typ) || a.optBoolean("isTrashed")) continue;
+            String sicht = a.optString("visibility", "timeline");
+            // In Alben gehören auch archivierte Bilder, gesperrte nie
+            if (album ? "locked".equals(sicht) || "hidden".equals(sicht) : !"timeline".equals(sicht)) continue;
+            long zeit = zeit(a.optString("fileCreatedAt"));
+            JSONObject e = a.optJSONObject("exifInfo");
+            int w = a.optInt("width", e == null ? 0 : e.optInt("exifImageWidth"));
+            int h = a.optInt("height", e == null ? 0 : e.optInt("exifImageHeight"));
+            if (o.length() > 1) o.append(',');
+            o.append('[').append(JSONObject.quote("i" + a.getString("id"))).append(',').append("VIDEO".equals(typ) ? 1 : 0).append(',')
+                    .append(JSONObject.quote(a.optString("originalFileName"))).append(',').append(zeit).append(',').append(w).append(',').append(h)
+                    .append(',').append(dauer(a.opt("duration"))).append(',').append(e == null ? 0 : e.optLong("fileSizeInByte"))
+                    .append(",\"Immich\",").append(JSONObject.quote(a.optString("originalMimeType"))).append(",0,").append(zeit(a.optString("updatedAt")) / 1000)
+                    .append(',').append(a.optBoolean("isFavorite") ? 1 : 0).append(',').append(JSONObject.quote(a.optString("checksum")));
+            if (e != null) {
+                for (String f : new String[]{"make", "model", "lensModel"}) o.append(',').append(JSONObject.quote(e.isNull(f) ? "" : e.optString(f)));
+                double lat = e.isNull("latitude") ? Double.NaN : e.optDouble("latitude");
+                double lon = e.isNull("longitude") ? Double.NaN : e.optDouble("longitude");
+                boolean ort = !Double.isNaN(lat) && !Double.isNaN(lon) && (lat != 0 || lon != 0);
+                o.append(',').append(ort ? String.valueOf(lat) : "null").append(',').append(ort ? String.valueOf(lon) : "null");
+                for (String f : new String[]{"city", "country"}) o.append(',').append(JSONObject.quote(e.isNull(f) ? "" : e.optString(f)));
+            } else if (album) {
+                o.append(",\"\",\"\",\"\",null,null,\"\",\"\"");
+            }
+            if (album) o.append(',').append(JSONObject.quote(a.optString("ownerId")));
+            o.append(']');
+        }
+    }
+
+    static long zeit(String s) {
+        try {
+            return java.time.OffsetDateTime.parse(s).toInstant().toEpochMilli();
+        } catch (RuntimeException e) {
+            return 0;
+        }
+    }
+
+    /** Version 2 schickt "0:00:05.123", ab Version 3 sind es Millisekunden. */
+    static long dauer(Object d) {
+        if (d instanceof Number) return ((Number) d).longValue();
+        if (!(d instanceof String)) return 0;
+        try {
+            double s = 0;
+            for (String t : ((String) d).split(":")) s = s * 60 + Double.parseDouble(t);
+            return Math.round(s * 1000);
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    private static String id(String s) throws IOException {
+        if (!UUID.matcher(s).matches()) throw new IOException("Ungültige Kennung");
+        return s;
+    }
+
+    /** Vorschaubild ("thumbnail" oder "preview"), auf dem Handy zwischengespeichert. */
+    /** Ist der Server nicht erreichbar, kurze Zeit gar nicht erst fragen. Sonst wartet jede Vorschau einzeln auf eine Antwort. */
+    private static volatile long wegBis;
+
+    byte[] vorschau(String id, String groesse, String stand) throws IOException {
+        File f = new File(ablage, id(id) + "-" + groesse.charAt(0) + "-" + Long.parseLong(stand));
+        if (f.length() > 0) {
+            f.setLastModified(System.currentTimeMillis());
+            try (InputStream in = new FileInputStream(f)) {
+                return alles(in);
+            }
+        }
+        if (System.currentTimeMillis() < wegBis) throw new IOException("Immich ist gerade nicht erreichbar");
+        HttpURLConnection c = auf("GET", "/assets/" + id + "/thumbnail?size=" + groesse);
+        c.setConnectTimeout(5000);
+        c.setReadTimeout(20000);
+        byte[] b;
+        try (InputStream in = pruefen(c).getInputStream()) {
+            b = alles(in);
+        } catch (Fehler e) {
+            throw e;
+        } catch (IOException e) {
+            wegBis = System.currentTimeMillis() + 10000;
+            throw e;
+        } finally {
+            c.disconnect();
+        }
+        ablage.mkdirs();
+        File t = File.createTempFile("neu", null, ablage);
+        try (OutputStream o = new FileOutputStream(t)) {
+            o.write(b);
+        }
+        if (!t.renameTo(f)) t.delete();
+        return b;
+    }
+
+    /** Älteste Vorschaubilder löschen, bis der Zwischenspeicher unter der Grenze liegt. */
+    void aufraeumen(long grenze) {
+        File[] l = ablage.listFiles();
+        if (l == null) return;
+        long n = 0;
+        for (File f : l) n += f.length();
+        if (n <= grenze) return;
+        java.util.Arrays.sort(l, java.util.Comparator.comparingLong(File::lastModified));
+        for (File f : l) {
+            if (n <= grenze * 8 / 10) break;
+            long g = f.length();
+            if (f.delete()) n -= g;
+        }
+    }
+
+    /** Originaldatei oder Video durchreichen, Bereiche (Spulen) eingeschlossen. */
+    MiniServer.Antwort datei(String id, boolean video, String bereich) throws IOException {
+        HttpURLConnection c = auf("GET", "/assets/" + id(id) + (video ? "/video/playback" : "/original"));
+        c.setRequestProperty("Accept-Encoding", "identity");
+        if (bereich != null) c.setRequestProperty("Range", bereich);
+        pruefen(c);
+        InputStream in = new FilterInputStream(c.getInputStream()) {
+            @Override
+            public void close() throws IOException {
+                c.disconnect();
+                super.close();
+            }
+        };
+        long n = c.getContentLengthLong();
+        String typ = c.getContentType() == null ? "application/octet-stream" : c.getContentType();
+        if (n < 0) {
+            try (InputStream z = in) {
+                return MiniServer.Antwort.bytes(typ, alles(z));
+            }
+        }
+        MiniServer.Antwort a = new MiniServer.Antwort(200, typ, in, n);
+        if (c.getResponseCode() == 206) a.bereich = c.getHeaderField("Content-Range");
+        return a;
+    }
+
+    void laden(String id, OutputStream ziel) throws IOException {
+        MiniServer.Antwort a = datei(id, false, null);
+        long n = 0;
+        try (InputStream in = a.daten) {
+            byte[] b = new byte[65536];
+            for (int r = in.read(b); r >= 0; r = in.read(b)) {
+                ziel.write(b, 0, r);
+                n += r;
+            }
+        }
+        if (n != a.laenge) throw new IOException("Die Übertragung ist abgebrochen");
+    }
+
+    private static JSONObject ids(List<String> l) throws JSONException, IOException {
+        JSONArray a = new JSONArray();
+        for (String s : l) a.put(id(s));
+        return new JSONObject().put("ids", a);
+    }
+
+    void papierkorb(List<String> l) throws IOException, JSONException {
+        json("DELETE", "/assets", ids(l).put("force", false));
+    }
+
+    void zurueckholen(List<String> l) throws IOException, JSONException {
+        json("POST", "/trash/restore/assets", ids(l));
+    }
+
+    void favorit(List<String> l, boolean an) throws IOException, JSONException {
+        json("PUT", "/assets", ids(l).put("isFavorite", an));
+    }
+
+    static String pruefsumme(Oeffner o) throws IOException {
+        try (InputStream in = o.oeffne()) {
+            MessageDigest d = MessageDigest.getInstance("SHA-1");
+            byte[] b = new byte[131072];
+            for (int n = in.read(b); n >= 0; n = in.read(b)) d.update(b, 0, n);
+            return Base64.getEncoder().encodeToString(d.digest());
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IOException(e);
+        }
+    }
+
+    /** Lädt eine Datei hoch. Kennt Immich sie schon, kommt nur ihre Kennung zurück. */
+    String hochladen(String name, String typ, long groesse, long erstellt, long geaendert, String summe, Oeffner o) throws IOException, JSONException {
+        String g = "----nacht" + Long.toHexString(System.nanoTime());
+        StringBuilder k = new StringBuilder();
+        List<String[]> felder = new ArrayList<>();
+        if (version() < 3) {
+            felder.add(new String[]{"deviceAssetId", name + "-" + groesse});
+            felder.add(new String[]{"deviceId", "nacht-galerie"});
+        }
+        felder.add(new String[]{"fileCreatedAt", Instant.ofEpochMilli(erstellt).toString()});
+        felder.add(new String[]{"fileModifiedAt", Instant.ofEpochMilli(geaendert).toString()});
+        felder.add(new String[]{"isFavorite", "false"});
+        for (String[] f : felder) k.append("--").append(g).append("\r\nContent-Disposition: form-data; name=\"").append(f[0]).append("\"\r\n\r\n").append(f[1].replaceAll("[\r\n]", " ")).append("\r\n");
+        k.append("--").append(g).append("\r\nContent-Disposition: form-data; name=\"assetData\"; filename=\"").append(name.replaceAll("[\"\r\n\\\\]", "_"))
+                .append("\"\r\nContent-Type: ").append(typ).append("\r\n\r\n");
+        byte[] vorn = k.toString().getBytes(StandardCharsets.UTF_8);
+        byte[] hinten = ("\r\n--" + g + "--\r\n").getBytes(StandardCharsets.UTF_8);
+        HttpURLConnection c = auf("POST", "/assets");
+        try {
+            c.setReadTimeout(300000);
+            c.setDoOutput(true);
+            c.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + g);
+            c.setRequestProperty("x-immich-checksum", summe);
+            c.setFixedLengthStreamingMode(vorn.length + groesse + hinten.length);
+            try (OutputStream out = c.getOutputStream(); InputStream in = o.oeffne()) {
+                out.write(vorn);
+                byte[] b = new byte[65536];
+                long rest = groesse;
+                while (rest > 0) {
+                    int n = in.read(b, 0, (int) Math.min(b.length, rest));
+                    if (n < 0) throw new IOException("Datei hat sich während des Hochladens geändert");
+                    out.write(b, 0, n);
+                    rest -= n;
+                }
+                out.write(hinten);
+            } catch (IOException e) {
+                // Der Server darf bei bekannten Dateien schon während des Sendens antworten.
+                int code;
+                try {
+                    code = c.getResponseCode();
+                } catch (IOException f) {
+                    throw e;
+                }
+                if (code >= 300) pruefen(c);
+            }
+            pruefen(c);
+            try (InputStream in = c.getInputStream()) {
+                return new JSONObject(text(in)).getString("id");
+            }
+        } finally {
+            c.disconnect();
+        }
+    }
+
+    static byte[] alles(InputStream in) throws IOException {
+        ByteArrayOutputStream o = new ByteArrayOutputStream();
+        byte[] b = new byte[65536];
+        for (int n = in.read(b); n >= 0; n = in.read(b)) o.write(b, 0, n);
+        return o.toByteArray();
+    }
+
+    static String text(InputStream in) throws IOException {
+        return new String(alles(in), StandardCharsets.UTF_8);
+    }
+}

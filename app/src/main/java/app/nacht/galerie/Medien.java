@@ -1,0 +1,553 @@
+package app.nacht.galerie;
+
+import android.content.ContentResolver;
+import android.content.ContentUris;
+import android.content.ContentValues;
+import android.content.Context;
+import android.content.res.AssetFileDescriptor;
+import android.database.Cursor;
+import android.graphics.Bitmap;
+import android.graphics.ImageDecoder;
+import android.graphics.Matrix;
+import android.media.ExifInterface;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Environment;
+import android.provider.MediaStore;
+import android.util.Size;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+/** Liest und schreibt Bilder und Videos über den MediaStore von Android. */
+final class Medien implements MiniServer.Quelle {
+    /** Dinge, für die Android ein Fenster zeigt. Blockiert, bis die Antwort da ist. */
+    interface Fenster {
+        boolean anfrage(String befehl, List<Uri> uris) throws Exception;
+
+        /** Datei, die eine andere App zum Öffnen übergeben hat. */
+        Uri fremd(int nr);
+
+        String status();
+    }
+
+    private static final Uri ALLE = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL);
+    private static final Uri BILDER = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL);
+    private static final Uri VIDEOS = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL);
+    private final Context k;
+    private final ContentResolver r;
+    private final Fenster fenster;
+    private final Kacheln karte;
+
+    Medien(Context k, Fenster fenster) {
+        this.k = k.getApplicationContext();
+        this.r = k.getContentResolver();
+        this.fenster = fenster;
+        karte = new Kacheln("https://tile.openstreetmap.org", "NachtGalerie/1.7 (private Galerie-App fuer Android)", new File(this.k.getCacheDir(), "karte"));
+        new Thread(() -> karte.aufraeumen(120_000_000L), "karte").start();
+    }
+
+    @Override
+    public MiniServer.Antwort antworte(String methode, String pfad, Map<String, String> f, InputStream inhalt) throws Exception {
+        String[] t = pfad.split("/");
+        if (t[0].equals("immich")) return immich(t, f, inhalt, "POST".equals(methode));
+        if (t.length > 1 && t[1].startsWith("i") && t[0].matches("thumb|gross|datei|edit")) return immichBild(t[0], t[1].substring(1), f);
+        boolean post = "POST".equals(methode);
+        switch (t[0]) {
+            case "liste":
+                return MiniServer.Antwort.json(liste());
+            case "status":
+                return MiniServer.Antwort.json(fenster.status());
+            case "meta":
+                return MiniServer.Antwort.json(t.length > 1 ? Kameradaten.kurz() : Kameradaten.stand(k));
+            case "kachel":
+                return MiniServer.Antwort.bytes("image/png", karte.hole(t[1], t[2], t[3]));
+            case "wandeln":
+                return post ? wandeln(inhalt) : null;
+            case "zustand":
+                return post ? zustandSchreiben(inhalt) : zustandLesen();
+            case "thumb":
+                if ("1".equals(f.get("raw"))) {
+                    try {
+                        return jpeg(rawBild(uri(t[1], f), 400), 84).merken();
+                    } catch (IOException | RuntimeException e) {
+                        // Dann das Vorschaubild von Android nehmen
+                    }
+                }
+                return (t[1].startsWith("x") ? jpeg(dekodiere(uri(t[1], f), 400), 84) : jpeg(r.loadThumbnail(uri(t[1], f), new Size(400, 400), null), 84)).merken();
+            case "gross":
+                return jpeg("1".equals(f.get("raw")) ? rawBild(uri(t[1], f), 2560) : dekodiere(uri(t[1], f), 2560), 91).merken();
+            case "edit":
+                return jpeg(dekodiere(uri(t[1], f), 6400), 97);
+            case "datei":
+                return datei(uri(t[1], f));
+            case "info":
+                return MiniServer.Antwort.json(info(uri(t[1], f)));
+            case "sichern":
+                return post ? MiniServer.Antwort.json(sichern(f, inhalt)) : null;
+            case "tu":
+                return post ? MiniServer.Antwort.json("{\"ok\":" + tu(t[1], text(inhalt)) + "}") : null;
+            default:
+                return seite(pfad.isEmpty() ? "index.html" : pfad);
+        }
+    }
+
+    private MiniServer.Antwort seite(String name) throws IOException {
+        if (name.contains("..")) return null;
+        String typ = name.endsWith(".html") ? "text/html; charset=utf-8" : name.endsWith(".js") ? "text/javascript; charset=utf-8" : "application/octet-stream";
+        try (InputStream in = k.getAssets().open(name)) {
+            return MiniServer.Antwort.bytes(typ, alles(in));
+        } catch (java.io.FileNotFoundException e) {
+            return null;
+        }
+    }
+
+    private Uri uri(String id, Map<String, String> f) {
+        if (id.startsWith("x")) return fenster.fremd(Integer.parseInt(id.substring(1)));
+        return ContentUris.withAppendedId("1".equals(f.get("vid")) ? VIDEOS : BILDER, Long.parseLong(id));
+    }
+
+    /** Je Eintrag: id, Video, Name, Zeit, Breite, Höhe, Dauer, Grösse, Ordner, Typ, im Papierkorb, geändert */
+    private String liste() {
+        String[] s = {MediaStore.Files.FileColumns._ID, MediaStore.Files.FileColumns.MEDIA_TYPE, MediaStore.MediaColumns.DISPLAY_NAME,
+                MediaStore.MediaColumns.DATE_TAKEN, MediaStore.MediaColumns.DATE_MODIFIED, MediaStore.MediaColumns.WIDTH, MediaStore.MediaColumns.HEIGHT,
+                MediaStore.MediaColumns.DURATION, MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.BUCKET_DISPLAY_NAME,
+                MediaStore.MediaColumns.MIME_TYPE, MediaStore.MediaColumns.IS_TRASHED};
+        Bundle b = new Bundle();
+        b.putString(ContentResolver.QUERY_ARG_SQL_SELECTION, MediaStore.Files.FileColumns.MEDIA_TYPE + " IN ("
+                + MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE + "," + MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO + ")");
+        b.putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_INCLUDE);
+        StringBuilder o = new StringBuilder("[");
+        try (Cursor c = r.query(ALLE, s, b, null)) {
+            while (c != null && c.moveToNext()) {
+                long geaendert = c.getLong(4);
+                long zeit = c.isNull(3) || c.getLong(3) <= 0 ? geaendert * 1000 : c.getLong(3);
+                if (o.length() > 1) o.append(',');
+                o.append('[').append(c.getLong(0)).append(',').append(c.getInt(1) == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO ? 1 : 0)
+                        .append(',').append(quote(c.getString(2))).append(',').append(zeit).append(',').append(c.getInt(5)).append(',').append(c.getInt(6))
+                        .append(',').append(c.getLong(7)).append(',').append(c.getLong(8)).append(',').append(quote(c.getString(9)))
+                        .append(',').append(quote(c.getString(10))).append(',').append(c.getInt(11)).append(',').append(geaendert).append(']');
+            }
+        }
+        return o.append(']').toString();
+    }
+
+    private static String quote(String s) {
+        return JSONObject.quote(s == null ? "" : s);
+    }
+
+    private Bitmap dekodiere(Uri u, int max) throws IOException {
+        return ImageDecoder.decodeBitmap("file".equals(u.getScheme()) ? ImageDecoder.createSource(new File(u.getPath())) : ImageDecoder.createSource(r, u), (d, info, quelle) -> {
+            Size g = info.getSize();
+            float m = Math.min(1f, (float) max / Math.max(g.getWidth(), g.getHeight()));
+            if (m < 1f) d.setTargetSize(Math.max(1, Math.round(g.getWidth() * m)), Math.max(1, Math.round(g.getHeight() * m)));
+            d.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+        });
+    }
+
+    /**
+     * Eingebettetes Bild einer RAW-Datei. Android beachtet dabei die Drehung aus den Kameradaten meist nicht,
+     * darum wird sie hier nachgeholt, wenn Hoch- und Querformat nicht zusammenpassen.
+     */
+    private Bitmap rawBild(Uri u, int max) throws IOException {
+        Bitmap b = dekodiere(u, max);
+        int o = 1;
+        try (InputStream in = r.openInputStream(u)) {
+            if (in != null) o = new ExifInterface(in).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1);
+        } catch (IOException | RuntimeException e) {
+            return b;
+        }
+        boolean quer = b.getWidth() >= b.getHeight();
+        int grad = o == 6 && quer ? 90 : o == 8 && quer ? 270 : o == 3 && !"image/x-fuji-raf".equals(r.getType(u)) ? 180 : 0;
+        if (grad == 0) return b;
+        Matrix d = new Matrix();
+        d.postRotate(grad);
+        Bitmap n = Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), d, true);
+        if (n != b) b.recycle();
+        return n;
+    }
+
+    private static MiniServer.Antwort jpeg(Bitmap b, int q) {
+        ByteArrayOutputStream o = new ByteArrayOutputStream(262144);
+        b.compress(Bitmap.CompressFormat.JPEG, q, o);
+        b.recycle();
+        return MiniServer.Antwort.bytes("image/jpeg", o.toByteArray());
+    }
+
+    private MiniServer.Antwort datei(Uri u) throws IOException {
+        AssetFileDescriptor a = r.openAssetFileDescriptor(u, "r");
+        if (a == null) return null;
+        String typ = r.getType(u);
+        long n = a.getLength();
+        if (n < 0) n = a.getParcelFileDescriptor().getStatSize();
+        return new MiniServer.Antwort(200, typ == null ? "application/octet-stream" : typ, a.createInputStream(), n);
+    }
+
+    private MiniServer.Antwort immichBild(String art, String id, Map<String, String> f) throws IOException {
+        Immich im = new Konto(k).immich();
+        boolean video = "1".equals(f.get("vid"));
+        String stand = f.getOrDefault("g", "0");
+        if (art.equals("thumb")) return MiniServer.Antwort.bytes("image/webp", im.vorschau(id, "thumbnail", stand)).merken();
+        if (art.equals("gross")) return MiniServer.Antwort.bytes("image/jpeg", im.vorschau(id, "preview", stand)).merken();
+        if (art.equals("datei")) return im.datei(id, video, f.get("~range"));
+        // HEIC und Ähnliches: Original laden und von Android umwandeln lassen
+        File tmp = File.createTempFile("server", null, k.getCacheDir());
+        try {
+            try (OutputStream o = new FileOutputStream(tmp)) {
+                im.laden(id, o);
+            }
+            return jpeg(dekodiere(Uri.fromFile(tmp), 6400), 97);
+        } finally {
+            tmp.delete();
+        }
+    }
+
+    /** HEIC und Ähnliches, von der Oberfläche schon geladen: von Android in ein JPG umwandeln lassen. */
+    private MiniServer.Antwort wandeln(InputStream inhalt) throws IOException {
+        File tmp = File.createTempFile("wandeln", null, k.getCacheDir());
+        try {
+            try (OutputStream o = new FileOutputStream(tmp)) {
+                byte[] b = new byte[65536];
+                for (int n; (n = inhalt.read(b)) > 0; ) o.write(b, 0, n);
+            }
+            return jpeg(dekodiere(Uri.fromFile(tmp), 6400), 97);
+        } finally {
+            tmp.delete();
+        }
+    }
+
+    private static JSONObject lesen(InputStream in) throws IOException, JSONException {
+        String s = text(in);
+        return s.isEmpty() ? new JSONObject() : new JSONObject(s);
+    }
+
+    private static List<String> kennungen(JSONObject q) throws JSONException {
+        List<String> l = new ArrayList<>();
+        JSONArray a = q.getJSONArray("ids");
+        for (int i = 0; i < a.length(); i++) l.add(a.getString(i).substring(1));
+        return l;
+    }
+
+    private MiniServer.Antwort immich(String[] t, Map<String, String> f, InputStream inhalt, boolean post) throws Exception {
+        Konto o = new Konto(k);
+        String was = t[1];
+        if (!post) {
+            if (was.equals("konto")) return MiniServer.Antwort.json(konto(o));
+            if (was.equals("fortschritt")) return MiniServer.Antwort.json(Hochladen.fortschritt(k));
+            if (was.equals("stand")) return MiniServer.Antwort.json(o.stand().toString());
+            if (was.equals("liste")) {
+                if (!o.da() || !o.liste().exists()) return MiniServer.Antwort.json("[]");
+                try (InputStream in = new FileInputStream(o.liste())) {
+                    return MiniServer.Antwort.bytes("application/json; charset=utf-8", alles(in));
+                }
+            }
+            if (was.equals("alben")) return MiniServer.Antwort.json(gemerkt(o.alben(), "{}"));
+            if (was.equals("album")) return MiniServer.Antwort.json(gemerkt(o.album(f.get("id")), ""));
+            if (was.equals("leute")) return MiniServer.Antwort.json(o.immich().leute());
+            if (was.equals("suche")) return MiniServer.Antwort.json(o.immich().suche(f.get("q")));
+            return null;
+        }
+        if (was.equals("sichern")) return MiniServer.Antwort.json(serverSichern(o.immich(), f, inhalt));
+        JSONObject q = lesen(inhalt);
+        switch (was) {
+            case "verbinden": {
+                String a = Immich.adresse(q.getString("adresse"));
+                String s = q.getString("schluessel").trim();
+                int v = o.neu(a, s).testen();
+                o.p.edit().putString("adresse", a).putString("schluessel", s).putInt("version", v).remove("fehler").apply();
+                break;
+            }
+            case "trennen":
+                o.vergessen();
+                Hochladen.planen(k, false);
+                break;
+            case "einstellen": {
+                android.content.SharedPreferences.Editor e = o.p.edit();
+                if (q.has("hochladen")) {
+                    e.putBoolean("hochladen", q.getBoolean("hochladen"));
+                    if (!o.p.contains("seit")) e.putLong("seit", System.currentTimeMillis() / 1000);
+                }
+                if (q.has("nurWlan")) e.putBoolean("nurWlan", q.getBoolean("nurWlan"));
+                if (q.has("alles")) e.putLong("seit", q.getBoolean("alles") ? 0 : System.currentTimeMillis() / 1000);
+                if (q.has("ordner")) e.putString("ordner", q.getJSONArray("ordner").toString());
+                e.commit();
+                Hochladen.planen(k, true);
+                break;
+            }
+            case "jetzt":
+                Hochladen.planen(k, true);
+                break;
+            case "abgleich": {
+                Immich im = o.immich();
+                Konto.schreiben(o.liste(), im.liste());
+                im.aufraeumen(400_000_000L);
+                alben(o, im);
+                break;
+            }
+            case "alben": {
+                Immich im = o.immich();
+                JSONObject erg = q.has("tu") ? im.albumTu(q) : null;
+                if (q.optString("tu").equals("weg")) o.album(q.getString("id")).delete();
+                return MiniServer.Antwort.json(alben(o, im).put("erg", erg).toString());
+            }
+            case "album": {
+                String s = o.immich().album(q.getString("id"));
+                Konto.schreiben(o.album(q.getString("id")), s);
+                return MiniServer.Antwort.json(s);
+            }
+            case "hoch":
+                return MiniServer.Antwort.json(new JSONObject().put("id", Hochladen.einzeln(k, q.getLong("id"))).toString());
+            case "papierkorb":
+                o.immich().papierkorb(kennungen(q));
+                break;
+            case "zurueckholen":
+                o.immich().zurueckholen(kennungen(q));
+                break;
+            case "favorit":
+                o.immich().favorit(kennungen(q), q.getBoolean("an"));
+                break;
+            case "laden":
+                return MiniServer.Antwort.json(new JSONObject().put("id", aufsHandy(o, q)).toString());
+            default:
+                return null;
+        }
+        return MiniServer.Antwort.json(konto(o));
+    }
+
+    /** Albenliste holen und merken. Fehlt dem Schlüssel das Recht dazu, steht das in der Liste, damit die App es erklären kann. */
+    private static JSONObject alben(Konto o, Immich im) throws IOException, JSONException {
+        JSONObject a;
+        try {
+            a = im.alben();
+        } catch (Immich.Fehler e) {
+            a = new JSONObject().put("fehler", e.getMessage());
+        }
+        Konto.schreiben(o.alben(), a.toString());
+        return a;
+    }
+
+    private static String gemerkt(File f, String sonst) throws IOException {
+        if (!f.exists()) return sonst;
+        try (InputStream in = new FileInputStream(f)) {
+            return Immich.text(in);
+        }
+    }
+
+    private static String konto(Konto o) throws JSONException {
+        JSONObject j = new JSONObject().put("da", o.da());
+        if (!o.da()) return j.toString();
+        j.put("adresse", o.p.getString("adresse", "").replaceAll("/api$", "")).put("version", o.p.getInt("version", 0))
+                .put("hochladen", o.p.getBoolean("hochladen", false)).put("nurWlan", o.p.getBoolean("nurWlan", true)).put("alles", o.p.getLong("seit", 1) == 0)
+                .put("anzahl", o.p.getInt("anzahl", 0)).put("zuletzt", o.p.getLong("zuletzt", 0)).put("fehler", o.p.getString("fehler", ""));
+        String s = o.p.getString("ordner", null);
+        return j.put("ordner", s == null ? new JSONArray().put("Camera").put("Nacht Galerie") : new JSONArray(s)).toString();
+    }
+
+    /** Lädt ein Bild oder Video vom Server unverändert auf das Handy. */
+    private long aufsHandy(Konto o, JSONObject q) throws IOException, JSONException {
+        boolean video = q.getInt("vid") == 1;
+        ContentValues v = new ContentValues();
+        v.put(MediaStore.MediaColumns.DISPLAY_NAME, q.getString("name"));
+        v.put(MediaStore.MediaColumns.MIME_TYPE, q.getString("mime"));
+        v.put(MediaStore.MediaColumns.RELATIVE_PATH, (video ? Environment.DIRECTORY_MOVIES : Environment.DIRECTORY_PICTURES) + "/Von Immich");
+        v.put(MediaStore.MediaColumns.IS_PENDING, 1);
+        Uri ziel = r.insert(video ? MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY) : MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), v);
+        if (ziel == null) throw new IOException("Android hat keinen Speicherplatz bereitgestellt");
+        try (OutputStream out = r.openOutputStream(ziel, "w")) {
+            if (out == null) throw new IOException("Datei nicht beschreibbar");
+            o.immich().laden(q.getString("id").substring(1), out);
+        } catch (IOException | RuntimeException e) {
+            r.delete(ziel, null, null);
+            throw e;
+        }
+        v.clear();
+        v.put(MediaStore.MediaColumns.IS_PENDING, 0);
+        r.update(ziel, v, null, null);
+        return ContentUris.parseId(ziel);
+    }
+
+    /** Bearbeitete Fassung eines Serverbilds als neues Bild zu Immich. Eine frühere Fassung aus dieser App kommt dort in den Papierkorb. */
+    private String serverSichern(Immich im, Map<String, String> f, InputStream inhalt) throws IOException, JSONException {
+        long zeit = Long.parseLong(f.get("zeit"));
+        File tmp = File.createTempFile("bild", ".jpg", k.getCacheDir());
+        try {
+            try (OutputStream o = new FileOutputStream(tmp)) {
+                kopiere(inhalt, o);
+            }
+            if (tmp.length() == 0) throw new IOException("Leeres Bild");
+            exif(tmp, null, zeit);
+            Immich.Oeffner auf = () -> new FileInputStream(tmp);
+            String id = im.hochladen(f.get("name"), "image/jpeg", tmp.length(), zeit, System.currentTimeMillis(), Immich.pruefsumme(auf), auf);
+            String alt = f.get("ersetze");
+            if (alt != null && !alt.substring(1).equals(id)) {
+                try {
+                    im.papierkorb(java.util.Collections.singletonList(alt.substring(1)));
+                } catch (IOException e) {
+                    // Dann bleiben eben beide Fassungen auf dem Server.
+                }
+            }
+            return new JSONObject().put("id", "i" + id).put("neu", alt == null).put("gr", tmp.length()).toString();
+        } finally {
+            tmp.delete();
+        }
+    }
+
+    private String info(Uri u) throws JSONException {
+        JSONObject o = new JSONObject();
+        try (InputStream in = r.openInputStream(u)) {
+            if (in == null) return "{}";
+            ExifInterface e = new ExifInterface(in);
+            String[][] felder = {{"make", ExifInterface.TAG_MAKE}, {"model", ExifInterface.TAG_MODEL}, {"iso", ExifInterface.TAG_ISO_SPEED_RATINGS},
+                    {"blende", ExifInterface.TAG_F_NUMBER}, {"zeit", ExifInterface.TAG_EXPOSURE_TIME}, {"brennweite", ExifInterface.TAG_FOCAL_LENGTH},
+                    {"objektiv", "LensModel"}};
+            for (String[] x : felder) {
+                String v = e.getAttribute(x[1]);
+                if (v != null) o.put(x[0], "brennweite".equals(x[0]) ? String.valueOf(e.getAttributeDouble(x[1], 0)) : v.trim());
+            }
+        } catch (IOException | RuntimeException e) {
+            // Videos und manche Formate haben keine Kameradaten.
+        }
+        return o.toString();
+    }
+
+    /**
+     * Speichert das bearbeitete Bild. Das Original wird nie verändert: Es entsteht eine neue Datei,
+     * oder eine frühere Bearbeitung aus dieser App wird ersetzt (Parameter "ersetze").
+     */
+    private String sichern(Map<String, String> f, InputStream inhalt) throws IOException, JSONException {
+        long zeit = Long.parseLong(f.get("zeit"));
+        Uri ziel = null;
+        boolean neu = true;
+        if (f.get("ersetze") != null) {
+            Uri alt = ContentUris.withAppendedId(BILDER, Long.parseLong(f.get("ersetze")));
+            try (Cursor c = r.query(alt, new String[]{MediaStore.MediaColumns.OWNER_PACKAGE_NAME}, null, null, null)) {
+                if (c != null && c.moveToFirst() && k.getPackageName().equals(c.getString(0))) {
+                    ziel = alt;
+                    neu = false;
+                }
+            }
+        }
+        if (neu) {
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.MediaColumns.DISPLAY_NAME, f.get("name"));
+            v.put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg");
+            v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Nacht Galerie");
+            v.put(MediaStore.MediaColumns.IS_PENDING, 1);
+            ziel = r.insert(MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), v);
+            if (ziel == null) throw new IOException("Android hat keinen Speicherplatz bereitgestellt");
+        }
+        // Erst vollständig zwischenspeichern, damit eine alte Bearbeitung bei einem Abbruch heil bleibt.
+        File tmp = File.createTempFile("bild", ".jpg", k.getCacheDir());
+        try {
+            try (OutputStream o = new FileOutputStream(tmp)) {
+                kopiere(inhalt, o);
+            }
+            if (tmp.length() == 0) throw new IOException("Leeres Bild");
+            exif(tmp, f.get("orig"), zeit);
+            try (InputStream in = new FileInputStream(tmp); OutputStream o = r.openOutputStream(ziel, "wt")) {
+                if (o == null) throw new IOException("Datei nicht beschreibbar");
+                kopiere(in, o);
+            }
+        } catch (IOException e) {
+            if (neu) r.delete(ziel, null, null);
+            throw e;
+        } finally {
+            tmp.delete();
+        }
+        if (neu) {
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.MediaColumns.IS_PENDING, 0);
+            r.update(ziel, v, null, null);
+        }
+        return new JSONObject().put("id", ContentUris.parseId(ziel)).put("neu", neu).toString();
+    }
+
+    /** Aufnahmedatum, Kamera und Ort vom Original übernehmen. */
+    private void exif(File ziel, String original, long zeit) {
+        try {
+            ExifInterface n = new ExifInterface(ziel.getAbsolutePath());
+            String datum = new java.text.SimpleDateFormat("yyyy:MM:dd HH:mm:ss", java.util.Locale.ROOT).format(new java.util.Date(zeit));
+            if (original != null && original.matches("[0-9]+")) {
+                try (InputStream in = r.openInputStream(ContentUris.withAppendedId(BILDER, Long.parseLong(original)))) {
+                    if (in != null) {
+                        ExifInterface a = new ExifInterface(in);
+                        String[] tags = {ExifInterface.TAG_MAKE, ExifInterface.TAG_MODEL, ExifInterface.TAG_ISO_SPEED_RATINGS, ExifInterface.TAG_F_NUMBER,
+                                ExifInterface.TAG_EXPOSURE_TIME, ExifInterface.TAG_FOCAL_LENGTH, ExifInterface.TAG_GPS_LATITUDE, ExifInterface.TAG_GPS_LATITUDE_REF,
+                                ExifInterface.TAG_GPS_LONGITUDE, ExifInterface.TAG_GPS_LONGITUDE_REF, ExifInterface.TAG_OFFSET_TIME_ORIGINAL};
+                        for (String x : tags) if (a.getAttribute(x) != null) n.setAttribute(x, a.getAttribute(x));
+                    }
+                } catch (IOException | RuntimeException e) {
+                    // Ohne Kameradaten weiter
+                }
+            }
+            n.setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL, datum);
+            n.setAttribute(ExifInterface.TAG_DATETIME, datum);
+            n.setAttribute(ExifInterface.TAG_ORIENTATION, "1");
+            n.saveAttributes();
+        } catch (IOException | RuntimeException e) {
+            // Das Bild selbst ist wichtiger als die Zusatzdaten.
+        }
+    }
+
+    private boolean tu(String befehl, String text) throws Exception {
+        List<Uri> uris = new ArrayList<>();
+        JSONArray a = text.isEmpty() ? new JSONArray() : new JSONArray(text);
+        for (int i = 0; i < a.length(); i++) {
+            JSONArray x = a.getJSONArray(i);
+            uris.add(uri(x.getString(0), java.util.Collections.singletonMap("vid", x.getString(1))));
+        }
+        if ("eigenesWeg".equals(befehl)) {
+            // Nur Dateien, die diese App selbst angelegt hat (Rückgängig nach dem Sichern).
+            int n = 0;
+            for (Uri u : uris) n += r.delete(u, MediaStore.MediaColumns.OWNER_PACKAGE_NAME + "=?", new String[]{k.getPackageName()});
+            return n == uris.size();
+        }
+        return fenster.anfrage(befehl, uris);
+    }
+
+    private File zustandDatei() {
+        return new File(k.getFilesDir(), "zustand.json");
+    }
+
+    private MiniServer.Antwort zustandLesen() throws IOException {
+        File f = zustandDatei();
+        if (!f.exists()) return MiniServer.Antwort.json("{}");
+        try (InputStream in = new FileInputStream(f)) {
+            return MiniServer.Antwort.bytes("application/json; charset=utf-8", alles(in));
+        }
+    }
+
+    private synchronized MiniServer.Antwort zustandSchreiben(InputStream inhalt) throws IOException, JSONException {
+        String s = text(inhalt);
+        new JSONObject(s);
+        Konto.schreiben(zustandDatei(), s);
+        return MiniServer.Antwort.json("{\"ok\":true}");
+    }
+
+    private static void kopiere(InputStream in, OutputStream out) throws IOException {
+        byte[] b = new byte[65536];
+        for (int n = in.read(b); n >= 0; n = in.read(b)) out.write(b, 0, n);
+    }
+
+    private static byte[] alles(InputStream in) throws IOException {
+        ByteArrayOutputStream o = new ByteArrayOutputStream();
+        kopiere(in, o);
+        return o.toByteArray();
+    }
+
+    private static String text(InputStream in) throws IOException {
+        return new String(alles(in), java.nio.charset.StandardCharsets.UTF_8);
+    }
+}

@@ -1,0 +1,11 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+
+# Signaturschlüssel und Passwörter gehören nie ins Repository
+*.jks
+*.keystore
+*.p12
+signatur.properties

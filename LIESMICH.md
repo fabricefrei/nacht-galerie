@@ -1,0 +1,35 @@
+# Nacht Galerie
+
+Android-Galerie (ab Android 11) mit Bildeditor, RAW-Entwicklung und Immich.
+
+## App bauen
+1. ZIP entpacken und den Ordner `NachtGalerie` in Android Studio öffnen.
+2. Warten, bis «Gradle Sync» fertig ist. Fehlende Teile bietet Android Studio zum Laden an.
+3. Handy per USB verbinden und auf «Run» klicken, oder im Menü «Build» die APK erzeugen. Sie liegt danach in `app/build/outputs/apk/debug/`.
+
+## Signaturschlüssel
+Der Schlüssel und sein Passwort liegen absichtlich nicht im Repository. Zum Ausprobieren braucht es sie nicht, Debug-Versionen signiert Android Studio dann mit einem eigenen Schlüssel. Eine so gebaute App lässt sich aber nicht über die bisherige installieren.
+
+Gemeinsame Versionen werden immer mit dem bisherigen Schlüssel `nacht.jks` signiert, nicht mit einem neuen. Nur so lassen sie sich über die schon installierte App installieren, und Favoriten und Alben bleiben erhalten. Den Schlüssel nur auf sicherem Weg weitergeben, nie über das Repository.
+
+So wird er eingerichtet:
+1. `nacht.jks` in den Ordner `app/` legen.
+2. `signatur.properties.beispiel` nach `signatur.properties` kopieren und die Passwörter eintragen.
+
+Git ignoriert beide Dateien. Ohne sie wird die Release-Version nicht signiert.
+
+## Aufbau
+- `MainActivity.java`: Fenster, Rechte, Teilen, Zurück-Taste
+- `Medien.java`: Bilder lesen, sichern, Papierkorb (MediaStore)
+- `Immich.java`, `Konto.java`, `Hochladen.java`: Server, Einstellungen, Hochladen im Hintergrund
+- `MiniServer.java`: gibt der Oberfläche Bilder, nur auf 127.0.0.1 und mit Zufallsschlüssel
+- `assets/`: Oberfläche, Editor und RAW-Decoder. Farbprofile der Kameras stammen aus LibRaw.
+
+## Daten
+- Originale werden nie verändert. Bearbeitungen liegen in «Pictures/Nacht Galerie», bei Serverbildern als neues Bild auf Immich.
+- Der API-Schlüssel liegt im privaten Speicher der App und geht nur an die eingetragene Adresse.
+
+
+## Karte
+
+Die Kartenbilder kommen von tile.openstreetmap.org. Die App laedt nur den sichtbaren Ausschnitt, speichert ihn mindestens sieben Tage und nennt die Quelle auf der Karte. Der Dienst ist fuer private Nutzung gedacht. Wer die App verteilt, sollte in `Medien.java` einen eigenen Kartenserver eintragen.

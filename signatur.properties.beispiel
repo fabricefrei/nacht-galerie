@@ -1,0 +1,5 @@
+# Kopieren nach signatur.properties und ausfüllen. Die Kopie wird nicht ins Repository aufgenommen.
+storeFile=app/nacht.jks
+storePassword=
+keyAlias=nacht
+keyPassword=

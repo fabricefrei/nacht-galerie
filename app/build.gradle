@@ -1,0 +1,42 @@
+plugins { id 'com.android.application' }
+
+def signaturDatei = rootProject.file('signatur.properties')
+def signatur = null
+if (signaturDatei.exists()) {
+    signatur = new Properties()
+    signaturDatei.withInputStream { signatur.load(it) }
+}
+
+android {
+    namespace 'app.nacht.galerie'
+    compileSdk 35
+    buildToolsVersion '35.0.0'
+    defaultConfig {
+        applicationId 'app.nacht.galerie'
+        minSdk 30
+        targetSdk 35
+        versionCode 8
+        versionName '1.7'
+    }
+    // Gleicher Schlüssel für jeden Bau, damit sich neue Versionen über die alte installieren lassen.
+    // Er liegt nicht im Repository, siehe LIESMICH.md. Ohne ihn signiert Android Studio Debug-Versionen mit seinem eigenen Schlüssel.
+    if (signatur) {
+        signingConfigs {
+            nacht {
+                storeFile rootProject.file(signatur.getProperty('storeFile'))
+                storePassword signatur.getProperty('storePassword')
+                keyAlias signatur.getProperty('keyAlias')
+                keyPassword signatur.getProperty('keyPassword')
+            }
+        }
+        buildTypes {
+            debug { signingConfig signingConfigs.nacht }
+            release { signingConfig signingConfigs.nacht }
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    lint { abortOnError false }
+}
