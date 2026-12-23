@@ -10,6 +10,9 @@ Wir arbeiten zu zweit an der App. Hier steht, wer wann was gemacht hat, das Neue
 
 | Datum | Wer | Was |
 |---|---|---|
+| 23.12.2026 | Dirk | Hochladen macht nach einem Abbruch bei einer Datei mit den übrigen weiter |
+| 23.12.2026 | Dirk | Favoriten von Handyfotos gehen auch zu Immich |
+| 23.12.2026 | Dirk | Automatische Sicherung für Favoriten, Stichworte, App-Alben und Bearbeitungswerte, mit Wiederherstellen unter «Mehr», «Sicherung» |
 | 23.12.2026 | Dirk | Verlauf und Regeln für die Zusammenarbeit ergänzt |
 | 23.12.2026 | Dirk | Version 1.7 ins Repository übernommen, ohne Signaturschlüssel |
 
