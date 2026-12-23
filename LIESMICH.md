@@ -2,6 +2,17 @@
 
 Android-Galerie (ab Android 11) mit Bildeditor, RAW-Entwicklung und Immich.
 
+## Verlauf
+Wir arbeiten zu zweit an der App. Hier steht, wer wann was gemacht hat, das Neueste zuoberst.
+
+- Vor dem Arbeiten: neuesten Stand holen und die Einträge lesen, die seit dem eigenen letzten dazugekommen sind.
+- Bei jeder Änderung: eine Zeile mit Datum, Name und Inhalt ergänzen, im selben Commit oder Pull Request.
+
+| Datum | Wer | Was |
+|---|---|---|
+| 23.12.2026 | Dirk | Verlauf und Regeln für die Zusammenarbeit ergänzt |
+| 23.12.2026 | Dirk | Version 1.7 ins Repository übernommen, ohne Signaturschlüssel |
+
 ## App bauen
 1. ZIP entpacken und den Ordner `NachtGalerie` in Android Studio öffnen.
 2. Warten, bis «Gradle Sync» fertig ist. Fehlende Teile bietet Android Studio zum Laden an.
