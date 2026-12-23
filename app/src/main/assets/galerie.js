@@ -59,7 +59,7 @@ const txt=async w=>{const x=await fetch(w);if(!x.ok)throw Error(await x.text());
 async function laden(){const[st,t,k,d,sl,al]=await Promise.all([hol('status'),txt('liste'),hol('immich/konto').catch(()=>({da:false})),txt('immich/stand').catch(()=>'{}'),txt('immich/liste').catch(()=>'[]'),txt('immich/alben').catch(()=>'{}')]);STAT=st;IM=k;const n=t+d+sl+al;if(n===listeAlt)return false;listeAlt=n;STAND=JSON.parse(d);
 const L=JSON.parse(t),R=JSON.parse(sl),W=z=>{if(!bereit)return ZU[z[0]];const w=ZU.weg_?.[z[0]];if(!w)return null;delete ZU.weg_[z[0]];return w};const lok=L.map(z=>eintrag(z,W(z)));
 /* Gleiche Aufnahme auf Handy und Server nur einmal zeigen: über Prüfsumme, sonst über Name und Zeit */
-const S1=new Map,N=new Map;for(const p of lok){p.im=null;if(p.weg)continue;const s=STAND[p.id];if(s&&s[0]===p.g){S1.set(s[1],p);S1.set('i'+s[2],p)}N.set(p.name.toLowerCase()+'|'+Math.floor(p.d/1000),p)}
+const S1=new Map,N=new Map;for(const p of lok){p.im=p.imT=null;if(p.weg)continue;const s=STAND[p.id];if(s&&s[0]===p.g){S1.set(s[1],p);S1.set('i'+s[2],p)}N.set(p.name.toLowerCase()+'|'+Math.floor(p.d/1000),p)}
 for(const p of lok)if(FRISCH.has(p.id))p.im=FRISCH.get(p.id);
 const fern=[];for(const z of R){const u=Math.floor(z[3]/1000),nm=z[2].toLowerCase()+'|',q=S1.get(z[0])||S1.get(z[13])||N.get(nm+u)||N.get(nm+(u-1))||N.get(nm+(u+1));if(q){q.im=z[0];q.imT=1;q.imM=z.slice(14)}else{const e=eintrag(z,W(z));e.imM=z.slice(14);fern.push(e)}}
 P=lok.concat(fern);for(const[i,p]of PM)if(String(i)[0]==='x')P.push(p);PM=new Map(P.map(p=>[p.id,p]));cAlle=null;setIA(k.da?JSON.parse(al):{});immAn();metaAn();setTimeout(metaHol,bereit?0:700);rueck();return true}
@@ -68,9 +68,9 @@ async function abgleich(zwang){if(!IM.da||!zwang&&Date.now()-abgl<6e5)return;abg
 const imTu=(b,o)=>hol('immich/'+b,{method:'POST',body:JSON.stringify(o||{})});
 /* Neues erst zeigen, wenn nichts mehr darüber liegt */
 let veraltet=false;function nachziehen(){if(veraltet&&!B&&!ED&&!suchAuf&&!$('#st')&&!$('#blatt .sheet')&&document.activeElement?.id!=='albs')zeig(true)}
-async function neuLaden(zwang){const ortV=STAT.ort;if(!bereit)return;const alt=STAT.darf;let neu_;try{neu_=await laden()}catch(e){console.warn(e);return}if(neu_||alt!==STAT.darf||zwang)veraltet=true;nachziehen();if(ortV!==STAT.ort)metaHol();if($('#imz'))imZ();upHol();abgleich()}
+async function neuLaden(zwang){const ortV=STAT.ort;if(!bereit)return;const alt=STAT.darf;let neu_;try{neu_=await laden()}catch(e){console.warn(e);return}if(neu_||alt!==STAT.darf||zwang)veraltet=true;nachziehen();if(ortV!==STAT.ort)metaHol();if($('#imz'))imZ();upHol();favAb();abgleich()}
 /* Alben, Favoriten, Stichworte und Bearbeitungswerte sichern */
-const werte=p=>{const o={};if(p.fav&&!p.srv)o.fav=true;if(p.tags.length)o.tags=p.tags;for(const k of['f','von','bis','ed','orig','z'])if(p[k])o[k]=p[k];return o};
+const werte=p=>{const o={};if(p.fav&&!p.srv)o.fav=true;if(p.tags.length)o.tags=p.tags;for(const k of['f','von','bis','ed','orig','z','fs'])if(p[k])o[k]=p[k];return o};
 let spT;function speichern(){clearTimeout(spT);spT=setTimeout(async()=>{if(!bereit)return;const m={...ZU.weg_};for(const p of[...P,...ALBX.values()]){if(String(p.id)[0]==='x')continue;const o=werte(p);if(Object.keys(o).length)m[p.id]=o}const t=JSON.stringify({v:1,alb:ALB,m});if(t===gespeichert)return;try{await hol('zustand',{method:'POST',body:t});gespeichert=t;sichBald()}catch(e){toast('Deine Alben und Favoriten konnten nicht gespeichert werden')}},500)}
 
 /* ---- Hilfen ---- */
@@ -203,7 +203,10 @@ function stFoto(){const p=SP.p&&PM.get(SP.p.id);if(!p)return;clearInterval(sto);
 function storyZu(){clearInterval(sto);geist($('#st'),[{opacity:1,transform:'none'},{opacity:0,transform:'scale(.92)'}],220);$('#ebene').innerHTML=''}
 
 /* ---- Knöpfe ---- */
-const favS=l=>{const f=l.filter(p=>p.srv);if(f.length)imTu('favorit',{ids:f.map(p=>p.id),an:f[0].fav}).then(()=>setTimeout(()=>abgleich(true),800)).catch(e=>toast(e.message))};
+const favS=l=>{const f=l.filter(p=>p.srv);if(f.length)imTu('favorit',{ids:f.map(p=>p.id),an:f[0].fav}).then(()=>setTimeout(()=>abgleich(true),800)).catch(e=>toast(e.message));if(f.length<l.length)favAb(true)};
+/* Favoriten von Handyfotos, die auch auf Immich liegen, dorthin übertragen. fs merkt sich, für welches Bild auf Immich das schon
+   geschehen ist. Klappt es gerade nicht oder ist das Foto noch nicht hochgeladen, geht es beim nächsten Laden oder Abgleich weiter. */
+let favL=false;async function favAb(laut){if(!IM.da||favL)return;favL=true;try{for(let i=0;i<50;i++){const l=P.filter(p=>p.imT&&!p.srv&&!p.weg),an=l.some(p=>p.fav&&p.fs!==imK(p)),t=l.filter(p=>an?p.fav&&p.fs!==imK(p):!p.fav&&p.fs===imK(p)).slice(0,500);if(!t.length)break;const ids=t.map(imK);await imTu('favorit',{ids,an});t.forEach((p,n)=>p.fs=an?ids[n]:null);speichern()}}catch(e){console.warn(e);if(laut)toast(/Schlüssel/.test(e.message)?e.message:'Auf dem Handy gemerkt. Immich ist gerade nicht erreichbar und bekommt es später.')}finally{favL=false}}
 const gew=()=>[...S.wahl].map(von).filter(Boolean),fertig=()=>{S.wahl=null;zeig(true)};let altN=0;const zahl=x=>isNaN(+x)?x:+x;
 const A={
 tab(e){if(S.tab===e.dataset.t&&S.tab==='karte'){A.karalle();return}if(S.tab===e.dataset.t&&S.alb===null){$('.view').scrollTo({top:0,behavior:'smooth'});return}{const r=['foto','album','karte'];RICHT=Math.sign(r.indexOf(e.dataset.t)-r.indexOf(S.tab))||null}S.tab=e.dataset.t;S.alb=null;S.albq='';SQ=null;if(!S.pick&&!(ZIEL&&S.tab==='album'))S.wahl=null;zeig();if(S.tab==='album')albenHol()},
