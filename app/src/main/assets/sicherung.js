@@ -4,7 +4,7 @@
    Aufbau: b = Bilder [{n,g,t,o,i,w:Werte,orig:Stelle des Originals in b}], alb = Alben [{n,b:[Stellen in b]}] */
 const SICHART='nacht-galerie-sicherung',IMID=/^i[0-9a-f-]{36}$/i;
 function sichDaten(){const b=[],wo=new Map,stelle=id=>{if(wo.has(id))return wo.get(id);const p=PM.get(id),i=p?imK(p):IMID.test(id)?id:null;if(!p&&!i)return-1;b.push({...(p?{n:p.name,g:p.gr,t:+p.d,o:p.ord}:{}),...(i?{i}:{})});wo.set(id,b.length-1);return b.length-1};
-const nimm=(id,w)=>{const{orig,z,fs,...r}=w;if(!Object.keys(r).length)return;const k=stelle(id);if(k<0)return;b[k].w=r;if(orig){const o=stelle(orig);if(o>=0)b[k].orig=o}};
+const nimm=(id,w)=>{const{orig,z,fs,ts,...r}=w;if(!Object.keys(r).length)return;const k=stelle(id);if(k<0)return;b[k].w=r;if(orig){const o=stelle(orig);if(o>=0)b[k].orig=o}};
 for(const id in ZU.weg_)if(IMID.test(id))nimm(id,ZU.weg_[id]);
 for(const p of[...P,...ALBX.values()])if(String(p.id)[0]!=='x')nimm(p.id,werte(p));
 const alb=ALB.map(a=>({n:a.n,b:a.ids.map(stelle).filter(k=>k>=0)}));return{art:SICHART,v:1,b,alb}}
@@ -25,7 +25,7 @@ s.b.forEach((b,k)=>{if(!b||!b.w)return;const p=da[k],w=sichWerte(b.w);if(!p){feh
 const o=typeof p==='object'?p:(ZU.weg_||={})[p]||={};typeof p==='object'?gut++:fehlt++;
 if(w.fav&&!o.fav&&!o.frd){o.fav=true;if(o.srv)herz.push(o);else o.fs=null}if(w.tags)o.tags=[...new Set([...(o.tags||[]),...w.tags])];if(!o.f&&w.f)o.f=w.f;if(!o.von&&!o.bis)for(const n of['von','bis'])if(w[n])o[n]=w[n];if(!o.ed&&w.ed){o.ed=w.ed;const q=id(b.orig);if(q)o.orig=q}o._t=null});
 let alben=0;for(const a of s.alb){if(!a||typeof a.n!=='string'||!Array.isArray(a.b))continue;let z=ALB.find(x=>x.n===a.n);if(!z)ALB.push(z={id:++albNr,n:a.n,ids:[]});alben++;z.ids=[...new Set([...z.ids,...a.b.map(id).filter(Boolean)])]}
-cAlle=null;speichern();if(herz.length)favS(herz);favAb();return{gut,fehlt,alben,server:s.b.some((b,k)=>b&&b.i&&typeof da[k]!=='object')}}
+cAlle=null;speichern();if(herz.length)favS(herz);favAb();tagBald();return{gut,fehlt,alben,server:s.b.some((b,k)=>b&&b.i&&typeof da[k]!=='object')}}
 
 async function sichB(){let s={};try{s=await hol('sicherung/stand')}catch(e){console.warn(e)}
 blatt(`<h2>Sicherung</h2><p class="in">Enthält Favoriten, Stichworte, Alben aus dieser App und Bearbeitungswerte. Die Fotos selbst und der Schlüssel für Immich gehören nicht dazu.</p><p class="in">${!STAT.alles?'Automatisch gesichert wird erst, wenn die App alle Fotos sehen darf.':s.fehler?`<span style="color:#FF9F8A">Die letzte automatische Sicherung hat nicht geklappt: ${esc(s.fehler)}</span>`:(s.zuletzt?'Zuletzt gesichert '+zp(s.zuletzt)+'.':'Noch nichts gesichert.')+' Das geschieht nach jeder Änderung von selbst, im Ordner «Documents/Nacht Galerie» auf diesem Handy. Dort bleibt die Sicherung auch, wenn du die App deinstallierst.'}</p><div class="liste"><button data-a="sichex">${ic('hoch')}An einem anderen Ort speichern</button><button data-a="sichim">${ic('neu')}Wiederherstellen</button></div><p class="in" style="padding-top:8px">Speichere sie ab und zu auch ausserhalb des Handys, falls es verloren geht. Wiederherstellen ergänzt nur, was fehlt.</p>`)}

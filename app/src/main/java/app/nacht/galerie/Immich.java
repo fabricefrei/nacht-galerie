@@ -495,6 +495,75 @@ class Immich {
         json("PUT", "/assets", ids(l).put("isFavorite", an));
     }
 
+    /** Alle Tags mit ihren Bildern: [{v:"Ferien/Meer", a:[Kennungen]}]. Bricht bei jedem Fehler ganz ab, damit nichts als entfernt gilt, was nur fehlt. */
+    String tags() throws IOException, JSONException {
+        JSONArray l = new JSONArray(json("GET", "/tags", null));
+        JSONArray o = new JSONArray();
+        for (int i = 0; i < l.length(); i++) {
+            JSONObject t = l.getJSONObject(i);
+            JSONArray a = new JSONArray();
+            int seite = 1;
+            String marke = null;
+            for (int runde = 0; ; runde++) {
+                if (runde == 2000) throw new IOException("Zu viele Bilder für einen Tag");
+                JSONObject q = new JSONObject().put("size", 1000).put("visibility", "timeline").put("tagIds", new JSONArray().put(t.getString("id")));
+                if (marke != null) q.put("cursor", marke);
+                else q.put("page", seite);
+                JSONObject x = new JSONObject(json("POST", "/search/metadata", q)).getJSONObject("assets");
+                JSONArray b = x.getJSONArray("items");
+                for (int n = 0; n < b.length(); n++) a.put("i" + b.getJSONObject(n).getString("id"));
+                String n = x.isNull("nextPage") ? "" : x.optString("nextPage", "");
+                String m = x.isNull("nextCursor") ? "" : x.optString("nextCursor", "");
+                if (!n.isEmpty() && marke == null) seite = Integer.parseInt(n);
+                else if (!m.isEmpty()) marke = m;
+                else break;
+            }
+            o.put(new JSONObject().put("v", t.getString("value")).put("a", a));
+        }
+        return o.toString();
+    }
+
+    /** Tags einzelner Bilder. Was sich nicht sicher sagen lässt, fehlt in der Antwort. */
+    String tagsVon(List<String> l) throws IOException, JSONException {
+        JSONObject o = new JSONObject();
+        for (String s : l) {
+            JSONObject a;
+            try {
+                a = new JSONObject(json("GET", "/assets/" + id(s), null));
+            } catch (Fehler e) {
+                if (e.code == 401 || e.code == 403) throw e;
+                continue;
+            }
+            JSONArray t = a.optJSONArray("tags");
+            if (t == null || a.optBoolean("isTrashed")) continue;
+            JSONArray v = new JSONArray();
+            for (int i = 0; i < t.length(); i++) v.put(t.getJSONObject(i).getString("value"));
+            o.put("i" + s, v);
+        }
+        return o.toString();
+    }
+
+    /** Ein Tag bei Bildern setzen (und nötigenfalls anlegen) oder entfernen. Gibt zurück, bei welchen es geklappt hat oder schon so war. */
+    String tagTu(String wert, List<String> l, boolean an) throws IOException, JSONException {
+        JSONArray alle = an ? new JSONArray(json("PUT", "/tags", new JSONObject().put("tags", new JSONArray().put(wert)))) : new JSONArray(json("GET", "/tags", null));
+        String tag = null;
+        for (int i = 0; i < alle.length(); i++) if (wert.equals(alle.getJSONObject(i).getString("value"))) tag = alle.getJSONObject(i).getString("id");
+        JSONArray ok = new JSONArray();
+        if (tag == null) {
+            if (an) throw new IOException("Immich hat das Stichwort nicht angelegt");
+            for (String s : l) ok.put("i" + s);
+        } else {
+            for (int von = 0; von < l.size(); von += 500) {
+                JSONArray a = new JSONArray(json(an ? "PUT" : "DELETE", "/tags/" + id(tag) + "/assets", ids(l.subList(von, Math.min(l.size(), von + 500)))));
+                for (int i = 0; i < a.length(); i++) {
+                    JSONObject e = a.getJSONObject(i);
+                    if (e.getBoolean("success") || e.optString("error").equals(an ? "duplicate" : "not_found")) ok.put("i" + e.getString("id"));
+                }
+            }
+        }
+        return new JSONObject().put("ok", ok).toString();
+    }
+
     static String pruefsumme(Oeffner o) throws IOException {
         try (InputStream in = o.oeffne()) {
             MessageDigest d = MessageDigest.getInstance("SHA-1");

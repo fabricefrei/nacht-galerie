@@ -325,6 +325,12 @@ final class Medien implements MiniServer.Quelle {
                 o.immich().favorit(kennungen(q), q.getBoolean("an"));
                 o.herzen(q.getJSONArray("ids"), q.getBoolean("an"));
                 break;
+            case "stichworte":
+                return MiniServer.Antwort.json(o.immich().tags());
+            case "stichwortVon":
+                return MiniServer.Antwort.json(o.immich().tagsVon(kennungen(q)));
+            case "stichwortTu":
+                return MiniServer.Antwort.json(o.immich().tagTu(q.getString("tag"), kennungen(q), q.getBoolean("an")));
             case "laden":
                 return MiniServer.Antwort.json(new JSONObject().put("id", aufsHandy(o, q)).toString());
             default:
