@@ -10,6 +10,7 @@ import android.content.pm.PackageManager;
 import android.database.ContentObserver;
 import android.graphics.Color;
 import android.graphics.Insets;
+import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -235,9 +236,29 @@ public class MainActivity extends Activity implements Medien.Fenster {
         return "{\"darf\":" + darfLesen() + ",\"alles\":" + darfAlles() + ",\"ohneNachfrage\":" + ohne + ",\"kannOhne\":" + (Build.VERSION.SDK_INT >= 31) + ",\"ort\":" + hat(Manifest.permission.ACCESS_MEDIA_LOCATION) + ",\"hdr\":" + hdr + "}";
     }
 
+    /** Ecken des Zuschnitts von der Zurück-Geste ausnehmen. Android erlaubt je Seite höchstens 200 dp. */
+    private void ecken(String[] t) {
+        if (web == null) return;
+        float d = getResources().getDisplayMetrics().density;
+        int breit = Math.round(48 * d);
+        int halb = Math.round(48 * d);
+        List<Rect> l = new ArrayList<>();
+        for (int n = 1; n < t.length && t.length == 3; n++) {
+            int y = Math.round(Integer.parseInt(t[n]) * d);
+            l.add(new Rect(0, y - halb, breit, y + halb));
+            l.add(new Rect(web.getWidth() - breit, y - halb, web.getWidth(), y + halb));
+        }
+        web.setSystemGestureExclusionRects(l);
+    }
+
     /** Läuft auf einem Faden des Servers, nie auf dem Hauptfaden. */
     @Override
     public boolean anfrage(String befehl, List<Uri> uris) throws Exception {
+        if (befehl.startsWith("griff-")) {
+            String[] t = befehl.split("-");
+            runOnUiThread(() -> ecken(t));
+            return true;
+        }
         switch (befehl) {
             case "teilen":
                 runOnUiThread(() -> teilen(uris));

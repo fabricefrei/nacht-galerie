@@ -10,6 +10,7 @@ Wir arbeiten zu zweit an der App. Hier steht, wer wann was gemacht hat, das Neue
 
 | Datum | Wer | Was |
 |---|---|---|
+| 24.12.2026 | Dirk | Bildeditor: Ecken des Zuschnitts lösen nicht mehr die Zurück-Geste aus, Kurvenpunkt durch zweimal Antippen entfernen geht wieder, «Abbrechen» bei mehreren Bildern wirkt schneller, Aufnahmeort sofort am gesicherten Bild, Regler für Kurve und Bereich schneller |
 | 24.12.2026 | Dirk | Schnellgriff und Regler im Bildeditor nochmals beschleunigt. Der Bildeditor gibt seinen Speicher beim Schliessen sofort frei |
 | 24.12.2026 | Dirk | Doppeltippen vergrössert auch HDR-Fotos, und die Rückfrage beim Löschen nennt alle Bilder, die auf Immich in den Papierkorb kommen |
 | 24.12.2026 | Dirk | Ein Video, das ohne Verbindung zu Immich ersetzt wurde, wird dort beim nächsten Abgleich ersetzt. Beim Sichern von Videos bleibt der Aufnahmeort auch erhalten, wenn die Kamera ihn nur im Feld «loci» speichert. Netzfehler stehen ohne technischen Text da |
