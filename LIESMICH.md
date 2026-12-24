@@ -10,6 +10,7 @@ Wir arbeiten zu zweit an der App. Hier steht, wer wann was gemacht hat, das Neue
 
 | Datum | Wer | Was |
 |---|---|---|
+| 24.12.2026 | Dirk | Kurve im Bildeditor: Ein Punkt lässt sich auch knapp darüber oder darunter anfassen. Fehlende Buchstaben nach sehr langem Gebrauch im Emulator sind noch nicht behoben |
 | 24.12.2026 | Dirk | Bildeditor gibt jede Zwischenfläche sofort frei. Vorher sammelten sich pro Runde durch alle Werkzeuge über 50 Flächen an, nach etwa acht Runden fehlten Buchstaben in der App |
 | 24.12.2026 | Dirk | Kein Skriptfehler mehr, wenn die Suche sehr schnell nach einem Wechsel auf «Fotos» geöffnet wird |
 | 24.12.2026 | Dirk | Doppelte Bilder: bei nur ähnlichen Bildern ist nichts mehr zum Löschen vorausgewählt. Suche: Vorschläge von Immich auf die 40 passendsten begrenzt und so beschriftet |
