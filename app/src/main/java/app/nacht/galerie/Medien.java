@@ -65,6 +65,7 @@ final class Medien implements MiniServer.Quelle {
     @Override
     public MiniServer.Antwort antworte(String methode, String pfad, Map<String, String> f, InputStream inhalt) throws Exception {
         String[] t = pfad.split("/");
+        if (t[0].equals("gesicht")) return MiniServer.Antwort.bytes("image/jpeg", new Konto(k).immich().vorschau(t[1], "gesicht", f.getOrDefault("g", "0"))).merken();
         if (t[0].equals("immich")) return immich(t, f, inhalt, "POST".equals(methode));
         if (t.length > 1 && t[1].startsWith("i") && t[0].matches("thumb|gross|datei|edit")) return immichBild(t[0], t[1].substring(1), f);
         boolean post = "POST".equals(methode);
@@ -104,6 +105,8 @@ final class Medien implements MiniServer.Quelle {
                 return post ? MiniServer.Antwort.json(sichern(f, inhalt)) : null;
             case "video":
                 return video(t[1], post ? lesen(inhalt) : null);
+            case "ordnen":
+                return ordnen(t[1], post ? lesen(inhalt) : null);
             case "tu":
                 return post ? MiniServer.Antwort.json("{\"ok\":" + tu(t[1], text(inhalt)) + "}") : null;
             default:
@@ -262,7 +265,7 @@ final class Medien implements MiniServer.Quelle {
 
     /** Umrechnen und Hochladen dauern oft länger, als der Browser auf eine Antwort wartet. Darum fragt die Oberfläche nach dem Stand. */
     private synchronized void auftrag(Arbeit a) throws IOException {
-        if (videoArbeitet) throw new IOException("Es wird schon ein Video gesichert");
+        if (videoArbeitet) throw new IOException("Es läuft schon ein anderer Auftrag");
         videoArbeitet = true;
         videoErgebnis = null;
         new Thread(() -> {
@@ -336,6 +339,10 @@ final class Medien implements MiniServer.Quelle {
             case "sichern":
                 auftrag(() -> videoSichern(q));
                 return MiniServer.Antwort.json("{}");
+            case "teilen":
+                Video.bereit();
+                auftrag(() -> teilenOhne(q.getJSONArray("l")));
+                return MiniServer.Antwort.json("{}");
             case "hoch":
                 auftrag(() -> Hochladen.einzeln(k, q.getLong("id")));
                 return MiniServer.Antwort.json("{}");
@@ -354,6 +361,161 @@ final class Medien implements MiniServer.Quelle {
             default:
                 return null;
         }
+    }
+
+    /** Kopien ohne Ort, Kamera und Zeit anlegen und diese teilen. Die Originale bleiben unverändert. */
+    private String teilenOhne(JSONArray l) throws Exception {
+        File alle = new File(k.getCacheDir(), "teilen");
+        // Die andere App liest vielleicht noch, darum bleiben die Kopien einen Tag liegen
+        File[] frueher = alle.listFiles();
+        if (frueher != null) for (File d : frueher) {
+            if (d.lastModified() > System.currentTimeMillis() - 86_400_000L) continue;
+            File[] x = d.listFiles();
+            if (x != null) for (File y : x) y.delete();
+            d.delete();
+        }
+        File ordner = new File(alle, String.valueOf(System.currentTimeMillis()));
+        if (!ordner.mkdirs()) throw new IOException("Kein Speicherplatz");
+        List<Uri> fertig = new ArrayList<>();
+        for (int i = 0; i < l.length(); i++) {
+            JSONArray z = l.getJSONArray(i);
+            String id = z.getString(0);
+            boolean video = z.getInt(1) == 1;
+            File tmp = null;
+            try {
+                Uri u;
+                if (id.startsWith("i")) {
+                    tmp = File.createTempFile("teilen", null, k.getCacheDir());
+                    try (OutputStream o = new FileOutputStream(tmp)) {
+                        new Konto(k).immich().laden(id.substring(1), o);
+                    }
+                    u = Uri.fromFile(tmp);
+                } else {
+                    u = uri(id, java.util.Collections.singletonMap("vid", video ? "1" : "0"));
+                }
+                if (Video.abgebrochen()) throw new Video.Abgebrochen();
+                boolean raw = z.getString(2).matches("(?i).*\\.(dng|cr2|cr3|nef|nrw|arw|raf|orf|rw2|pef|srw)");
+                String name = z.getString(2).replaceAll("[/\\\\]", "_").replaceAll("\\.[^.]*$", "");
+                fertig.add(androidx.core.content.FileProvider.getUriForFile(k, k.getPackageName() + ".teilen", video ? ohneVideo(u, ordner, name) : ohneBild(u, ordner, name, raw)));
+            } finally {
+                if (tmp != null) tmp.delete();
+            }
+        }
+        fenster.anfrage("teilen", fertig);
+        return "";
+    }
+
+    private static File frei(File ordner, String name, String endung) {
+        File f = new File(ordner, name + "." + endung);
+        for (int i = 2; f.exists(); i++) f = new File(ordner, name + "_" + i + "." + endung);
+        return f;
+    }
+
+    private File ohneVideo(Uri u, File ordner, String name) throws IOException {
+        File f = frei(ordner, name, "mp4");
+        Video.ohneAngaben(k, u, f);
+        return f;
+    }
+
+    private File ohneBild(Uri u, File ordner, String name, boolean raw) throws IOException {
+        byte[] b = new byte[12];
+        try (InputStream in = r.openInputStream(u)) {
+            if (in == null) throw new IOException("Datei nicht lesbar");
+            for (int n = 0, g; n < 12 && (g = in.read(b, n, 12 - n)) > 0; ) n += g;
+        }
+        String art = Angaben.format(b);
+        if (art != null) {
+            try (InputStream in = r.openInputStream(u)) {
+                b = Angaben.ohne(alles(in));
+            }
+        }
+        if (art == null || b == null) {
+            // HEIC, RAW und Ähnliches: neu als JPG speichern, dabei fallen alle Angaben weg
+            art = "jpg";
+            Bitmap m = raw ? rawBild(u, 6400) : dekodiere(u, 6400);
+            ByteArrayOutputStream o = new ByteArrayOutputStream(1 << 20);
+            m.compress(Bitmap.CompressFormat.JPEG, 95, o);
+            m.recycle();
+            b = o.toByteArray();
+        }
+        File f = frei(ordner, name, art);
+        try (OutputStream o = new FileOutputStream(f)) {
+            o.write(b);
+        }
+        return f;
+    }
+
+    /** Dateien auf dem Handy umbenennen oder in einen anderen Ordner verschieben. Android fragt vorher nach. */
+    private MiniServer.Antwort ordnen(String was, JSONObject q) throws Exception {
+        if (q == null) return was.equals("liste") ? MiniServer.Antwort.json(ordnerListe()) : null;
+        ContentValues v = new ContentValues();
+        JSONArray l;
+        if (was.equals("name")) {
+            String n = q.getString("name");
+            if (n.isEmpty() || n.startsWith(".") || n.matches(".*[\\\\/:*?\"<>|\\p{Cntrl}].*")) throw new IOException("Dieser Name geht nicht");
+            l = new JSONArray().put(new JSONArray().put(q.getLong("id")).put(q.getInt("vid")));
+            v.put(MediaStore.MediaColumns.DISPLAY_NAME, n);
+        } else if (was.equals("ort")) {
+            String p = q.getString("pfad");
+            if (!p.matches("(DCIM|Pictures|Movies)/.*") || p.contains("..")) throw new IOException("In diesen Ordner lässt Android nichts verschieben");
+            l = q.getJSONArray("l");
+            v.put(MediaStore.MediaColumns.RELATIVE_PATH, p);
+        } else {
+            return null;
+        }
+        List<Uri> uris = new ArrayList<>();
+        for (int i = 0; i < l.length(); i++) uris.add(uri(l.getJSONArray(i).getString(0), java.util.Collections.singletonMap("vid", l.getJSONArray(i).getString(1))));
+        if (!fenster.anfrage("schreiben", uris)) return MiniServer.Antwort.json("{\"ok\":false}");
+        Konto o = new Konto(k);
+        JSONObject stand = o.stand();
+        int gut = 0;
+        String name = "";
+        for (Uri u : uris) {
+            try {
+                long vorher = geaendert(u);
+                if (r.update(u, v, null, null) == 0) continue;
+                gut++;
+                // Hat Android dabei die Änderungszeit angepasst, ist es trotzdem noch dieselbe Datei wie auf Immich
+                String nr = String.valueOf(ContentUris.parseId(u));
+                JSONArray s = stand.optJSONArray(nr);
+                long nachher = geaendert(u);
+                if (s != null && s.optLong(0) == vorher && nachher != vorher) o.merken(nr, nachher, s.getString(1), s.getString(2));
+            } catch (RuntimeException e) {
+                android.util.Log.w("NachtGalerie", "ordnen", e);
+                if (was.equals("name")) throw new IOException("Android hat das Umbenennen nicht erlaubt");
+            }
+        }
+        if (was.equals("name")) {
+            if (gut == 0) throw new IOException("Android hat das Umbenennen nicht erlaubt");
+            try (Cursor c = r.query(uris.get(0), new String[]{MediaStore.MediaColumns.DISPLAY_NAME}, null, null, null)) {
+                if (c != null && c.moveToFirst()) name = c.getString(0);
+            }
+        }
+        return MiniServer.Antwort.json(new JSONObject().put("ok", true).put("gut", gut).put("nein", uris.size() - gut).put("name", name).toString());
+    }
+
+    private long geaendert(Uri u) {
+        try (Cursor c = r.query(u, new String[]{MediaStore.MediaColumns.DATE_MODIFIED}, null, null, null)) {
+            return c != null && c.moveToFirst() ? c.getLong(0) : 0;
+        }
+    }
+
+    /** Ordner mit Bildern, in die Android Bilder schreiben lässt, der grösste zuerst: [{pfad, name, n}] */
+    private String ordnerListe() throws JSONException {
+        java.util.Map<String, Integer> m = new java.util.HashMap<>();
+        for (Uri u : new Uri[]{BILDER, VIDEOS}) {
+            try (Cursor c = r.query(u, new String[]{MediaStore.MediaColumns.RELATIVE_PATH}, null, null, null)) {
+                while (c != null && c.moveToNext()) if (c.getString(0) != null && c.getString(0).matches("(DCIM|Pictures|Movies)/.+")) m.merge(c.getString(0), 1, Integer::sum);
+            }
+        }
+        List<Map.Entry<String, Integer>> l = new ArrayList<>(m.entrySet());
+        l.sort((a, b) -> b.getValue() - a.getValue());
+        JSONArray o = new JSONArray();
+        for (Map.Entry<String, Integer> e : l) {
+            String[] t = e.getKey().split("/");
+            o.put(new JSONObject().put("pfad", e.getKey()).put("name", t[t.length - 1]).put("n", e.getValue()));
+        }
+        return o.toString();
     }
 
     private String videoHoch(JSONObject q) throws IOException, JSONException {
@@ -408,6 +570,7 @@ final class Medien implements MiniServer.Quelle {
                     return MiniServer.Antwort.bytes("application/json; charset=utf-8", alles(in));
                 }
             }
+            if (was.equals("personen")) return MiniServer.Antwort.json(gemerkt(o.personen(), "[]"));
             if (was.equals("alben")) return MiniServer.Antwort.json(gemerkt(o.alben(), "{}"));
             if (was.equals("album")) return MiniServer.Antwort.json(gemerkt(o.album(f.get("id")), ""));
             if (was.equals("leute")) return MiniServer.Antwort.json(o.immich().leute());
@@ -458,6 +621,13 @@ final class Medien implements MiniServer.Quelle {
                 if (q.optString("tu").equals("weg")) o.album(q.getString("id")).delete();
                 return MiniServer.Antwort.json(alben(o, im).put("erg", erg).toString());
             }
+            case "personen": {
+                String s = o.immich().personen();
+                Konto.schreiben(o.personen(), s);
+                return MiniServer.Antwort.json(s);
+            }
+            case "person":
+                return MiniServer.Antwort.json(o.immich().personBilder(q.getString("id")));
             case "album": {
                 String s = o.immich().album(q.getString("id"));
                 Konto.schreiben(o.album(q.getString("id")), s);

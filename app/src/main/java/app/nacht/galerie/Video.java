@@ -16,6 +16,7 @@ import androidx.media3.common.util.GlUtil;
 import androidx.media3.common.util.Size;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.container.Mp4LocationData;
+import androidx.media3.container.Mp4OrientationData;
 import androidx.media3.container.Mp4TimestampData;
 import androidx.media3.effect.BaseGlShaderProgram;
 import androidx.media3.effect.DefaultVideoFrameProcessor;
@@ -84,6 +85,20 @@ final class Video {
         // Gleich viele Daten je Sekunde wie das Original, damit die Qualität bleibt
         if (rate > 0) codec.setRequestedVideoEncoderSettings(new VideoEncoderSettings.Builder().setBitrate(Math.max(rate, 1_000_000)).build());
         float[] wo = ort;
+        laufen(() -> new Transformer.Builder(k)
+                .setEncoderFactory(codec.build())
+                .setVideoFrameProcessorFactory(new DefaultVideoFrameProcessor.Factory.Builder().setSdrWorkingColorSpace(DefaultVideoFrameProcessor.WORKING_COLOR_SPACE_ORIGINAL).build())
+                .setMuxerFactory(new InAppMp4Muxer.Factory(d -> angaben(d, zeit, wo))), c, ziel);
+    }
+
+    /** Dasselbe Video ohne Ort, Kamera und Aufnahmezeit. Bild und Ton werden nur umgepackt, nicht neu gerechnet. */
+    static void ohneAngaben(Context k, Uri quelle, File ziel) throws IOException {
+        Composition c = new Composition.Builder(new EditedMediaItemSequence.Builder(new EditedMediaItem.Builder(MediaItem.fromUri(quelle)).build()).build()).build();
+        laufen(() -> new Transformer.Builder(k).setMuxerFactory(new InAppMp4Muxer.Factory(d -> d.removeIf(x -> !(x instanceof Mp4OrientationData)))), c, ziel);
+    }
+
+    /** Führt einen Auftrag auf dem Hauptfaden aus und wartet, bis er fertig ist. */
+    private static void laufen(java.util.function.Supplier<Transformer.Builder> bauer, Composition c, File ziel) throws IOException {
         CompletableFuture<Void> f = new CompletableFuture<>();
         HAUPT.post(() -> {
             if (abgebrochen) {
@@ -92,23 +107,19 @@ final class Video {
                 return;
             }
             try {
-                Transformer t = new Transformer.Builder(k)
-                        .setEncoderFactory(codec.build())
-                        .setVideoFrameProcessorFactory(new DefaultVideoFrameProcessor.Factory.Builder().setSdrWorkingColorSpace(DefaultVideoFrameProcessor.WORKING_COLOR_SPACE_ORIGINAL).build())
-                        .setMuxerFactory(new InAppMp4Muxer.Factory(d -> angaben(d, zeit, wo)))
-                        .addListener(new Transformer.Listener() {
-                            @Override
-                            public void onCompleted(Composition x, ExportResult r) {
-                                laeuft = null;
-                                f.complete(null);
-                            }
+                Transformer t = bauer.get().addListener(new Transformer.Listener() {
+                    @Override
+                    public void onCompleted(Composition x, ExportResult r) {
+                        laeuft = null;
+                        f.complete(null);
+                    }
 
-                            @Override
-                            public void onError(Composition x, ExportResult r, ExportException e) {
-                                laeuft = null;
-                                f.completeExceptionally(e);
-                            }
-                        }).build();
+                    @Override
+                    public void onError(Composition x, ExportResult r, ExportException e) {
+                        laeuft = null;
+                        f.completeExceptionally(e);
+                    }
+                }).build();
                 laeuft = t;
                 warten = f;
                 t.start(c, ziel.getAbsolutePath());
@@ -123,6 +134,7 @@ final class Video {
             abbrechen();
             throw new Abgebrochen();
         } catch (ExecutionException x) {
+            ziel.delete();
             if (x.getCause() instanceof IOException) throw (IOException) x.getCause();
             android.util.Log.w("NachtGalerie", "Video", x.getCause());
             throw new IOException("Dieses Video lässt sich auf dem Handy nicht umrechnen");
@@ -141,6 +153,10 @@ final class Video {
     static float[] ort(String s) {
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("^([+-][0-9.]+)([+-][0-9.]+).*").matcher(s == null ? "" : s);
         return m.matches() ? new float[]{Float.parseFloat(m.group(1)), Float.parseFloat(m.group(2))} : null;
+    }
+
+    static boolean abgebrochen() {
+        return abgebrochen;
     }
 
     static void abbrechen() {

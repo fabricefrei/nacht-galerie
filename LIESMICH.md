@@ -10,6 +10,7 @@ Wir arbeiten zu zweit an der App. Hier steht, wer wann was gemacht hat, das Neue
 
 | Datum | Wer | Was |
 |---|---|---|
+| 24.12.2026 | Dirk | Neu: Ordner in «Fotos» ausblenden, Bilder je Zeile mit zwei Fingern oder in den Einstellungen ändern, mehrere Bilder durch Ziehen auswählen, ohne Ort und Kameradaten teilen, Dateien umbenennen und in Ordner verschieben, Personen von Immich unter «Alben» |
 | 24.12.2026 | Dirk | Bearbeitete Videos lassen sich mit Schnitt und Farben sichern, als Kopie oder anstelle des Originals, das dann in den Papierkorb kommt. Dafür kommt die Bibliothek Media3 von Google dazu |
 | 24.12.2026 | Dirk | Bevor «Löschen» ein Bild auch auf Immich entfernt, vergleicht die App die Prüfsumme. Zwei verschiedene Bilder mit gleichem Namen werden so nicht verwechselt |
 | 24.12.2026 | Dirk | Bearbeitete Bilder behalten Aufnahmeort, Kameradaten und die richtige Uhrzeit, auch wenn das Original nur auf Immich liegt. Bilder mit abweichender Zeit auf Handy und Immich stehen nicht mehr doppelt in «Fotos» |
@@ -43,9 +44,12 @@ Git ignoriert beide Dateien. Ohne sie wird die Release-Version nicht signiert.
 - `MainActivity.java`: Fenster, Rechte, Teilen, Zurück-Taste
 - `Medien.java`: Bilder lesen, sichern, Papierkorb (MediaStore)
 - `Video.java`: Schnitt und Farben in eine neue Videodatei rechnen (Media3)
+- `Angaben.java`: Ort und Kameradaten vor dem Teilen entfernen
 - `Immich.java`, `Konto.java`, `Hochladen.java`: Server, Einstellungen, Hochladen im Hintergrund
 - `Sicherung.java`, `assets/sicherung.js`: Favoriten, Stichworte, Alben und Bearbeitungswerte sichern und wiederherstellen
 - `assets/stichworte.js`: Stichworte mit den Tags von Immich abgleichen
+- `assets/raster.js`: Bilder je Zeile, Auswählen durch Ziehen
+- `assets/ordner.js`, `assets/teilen.js`, `assets/personen.js`: Einstellungen, Umbenennen und Verschieben, Teilen ohne Angaben, Personen von Immich
 - `MiniServer.java`: gibt der Oberfläche Bilder, nur auf 127.0.0.1 und mit Zufallsschlüssel
 - `assets/`: Oberfläche, Editor und RAW-Decoder. Farbprofile der Kameras stammen aus LibRaw.
 

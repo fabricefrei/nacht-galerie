@@ -154,10 +154,10 @@ class Immich {
     /** Alle Fotos und Videos der Zeitleiste und des Papierkorbs, im gleichen Aufbau wie Medien.liste(), dazu Favorit und Prüfsumme. */
     String liste() throws IOException, JSONException {
         StringBuilder o = new StringBuilder("[");
-        sammeln(o, null, false);
+        sammeln(o, null, null, false);
         int n = o.length();
         try {
-            sammeln(o, null, true);
+            sammeln(o, null, null, true);
         } catch (Fehler e) {
             if (e.code != 400) throw e;
             // Kennt eine Version die Suche im Papierkorb nicht, bleibt er in der App leer
@@ -170,7 +170,7 @@ class Immich {
     String album(String album) throws IOException, JSONException {
         StringBuilder o = new StringBuilder("[");
         if (version() >= 3) {
-            sammeln(o, id(album), false);
+            sammeln(o, "albumIds", id(album), false);
             return o.append(']').toString();
         }
         // Ältere Versionen finden über die Suche nur eigene Fotos, liefern sie dafür mit dem Album
@@ -179,16 +179,16 @@ class Immich {
         return o.append(']').toString();
     }
 
-    /** Zeitleiste (album = null), Album oder Papierkorb (weg) seitenweise holen. */
-    private void sammeln(StringBuilder o, String album, boolean weg) throws IOException, JSONException {
+    /** Zeitleiste (feld = null), Papierkorb (weg) oder die Bilder eines Albums oder einer Person seitenweise holen. */
+    private void sammeln(StringBuilder o, String feld, String wert, boolean weg) throws IOException, JSONException {
         Object seite = 1;
         String marke = null;
         boolean daten = true;
         for (int runde = 0; runde < 2000; runde++) {
             JSONObject q = new JSONObject().put("size", 1000);
             if (weg) q.put("withDeleted", true).put("trashedAfter", "1970-01-01T00:00:00.000Z");
-            else if (album == null) q.put("visibility", "timeline");
-            else q.put("albumIds", new JSONArray().put(album));
+            else if (!"albumIds".equals(feld)) q.put("visibility", "timeline");
+            if (feld != null) q.put(feld, new JSONArray().put(wert));
             if (daten) q.put("withExif", true);
             if (marke != null) q.put("cursor", marke);
             else q.put("page", seite);
@@ -201,13 +201,35 @@ class Immich {
                 daten = false;
                 continue;
             }
-            zeilen(a.getJSONArray("items"), o, album != null, weg);
+            zeilen(a.getJSONArray("items"), o, feld != null, weg);
             String n = a.isNull("nextPage") ? "" : a.optString("nextPage", "");
             String m = a.isNull("nextCursor") ? "" : a.optString("nextCursor", "");
             if (!n.isEmpty() && marke == null) seite = Integer.parseInt(n);
             else if (!m.isEmpty()) marke = m;
             else break;
         }
+    }
+
+    /** Von Immich erkannte Personen, ohne die ausgeblendeten: [[Kennung, Name, geändert]] */
+    String personen() throws IOException, JSONException {
+        JSONArray o = new JSONArray();
+        for (int seite = 1; seite <= 20; seite++) {
+            JSONObject a = new JSONObject(json("GET", "/people?size=500&page=" + seite, null));
+            JSONArray l = a.getJSONArray("people");
+            for (int i = 0; i < l.length(); i++) {
+                JSONObject p = l.getJSONObject(i);
+                if (!p.optBoolean("isHidden")) o.put(new JSONArray().put(p.getString("id")).put(p.isNull("name") ? "" : p.optString("name").trim()).put(zeit(p.optString("updatedAt")) / 1000));
+            }
+            if (!a.optBoolean("hasNextPage") || l.length() == 0) break;
+        }
+        return o.toString();
+    }
+
+    /** Bilder einer Person, gleicher Aufbau wie album(). */
+    String personBilder(String person) throws IOException, JSONException {
+        StringBuilder o = new StringBuilder("[");
+        sammeln(o, "personIds", id(person), false);
+        return o.append(']').toString();
     }
 
     private static JSONObject person(JSONObject u) throws JSONException {
@@ -403,10 +425,10 @@ class Immich {
         return s;
     }
 
-    /** Vorschaubild ("thumbnail" oder "preview"), auf dem Handy zwischengespeichert. */
     /** Ist der Server nicht erreichbar, kurze Zeit gar nicht erst fragen. Sonst wartet jede Vorschau einzeln auf eine Antwort. */
     private static volatile long wegBis;
 
+    /** Vorschaubild ("thumbnail" oder "preview") oder Gesicht einer Person ("gesicht"), auf dem Handy zwischengespeichert. */
     byte[] vorschau(String id, String groesse, String stand) throws IOException {
         File f = new File(ablage, id(id) + "-" + groesse.charAt(0) + "-" + Long.parseLong(stand));
         if (f.length() > 0) {
@@ -416,7 +438,7 @@ class Immich {
             }
         }
         if (System.currentTimeMillis() < wegBis) throw new IOException("Immich ist gerade nicht erreichbar");
-        HttpURLConnection c = auf("GET", "/assets/" + id + "/thumbnail?size=" + groesse);
+        HttpURLConnection c = auf("GET", groesse.equals("gesicht") ? "/people/" + id + "/thumbnail" : "/assets/" + id + "/thumbnail?size=" + groesse);
         c.setConnectTimeout(5000);
         c.setReadTimeout(20000);
         byte[] b;
@@ -522,7 +544,7 @@ class Immich {
     /** Löscht nur, was jetzt noch im Papierkorb liegt. Was inzwischen anderswo zurückgeholt wurde, bleibt. Gibt die gelöschten Kennungen zurück. */
     List<String> endgueltig(List<String> l) throws IOException, JSONException {
         StringBuilder o = new StringBuilder("[");
-        sammeln(o, null, true);
+        sammeln(o, null, null, true);
         JSONArray a = new JSONArray(o.append(']').toString());
         java.util.Set<String> da = new java.util.HashSet<>();
         for (int i = 0; i < a.length(); i++) da.add(a.getJSONArray(i).getString(0).substring(1));

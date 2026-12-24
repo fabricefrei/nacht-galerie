@@ -100,6 +100,10 @@ final class Konto {
         return new File(k.getFilesDir(), "immich-alben.json");
     }
 
+    File personen() {
+        return new File(k.getFilesDir(), "immich-personen.json");
+    }
+
     /** Gemerkter Inhalt eines Albums. Der Name kommt aus der Oberfläche, darum streng geprüft. */
     File album(String id) throws IOException {
         if (id == null || !id.matches("[0-9a-fA-F-]{36}")) throw new IOException("Dieses Album gibt es nicht");
@@ -152,6 +156,7 @@ final class Konto {
             liste().delete();
             File[] a = k.getFilesDir().listFiles((d, n) -> n.startsWith("immich-alb"));
             if (a != null) for (File f : a) f.delete();
+            personen().delete();
             new File(k.getFilesDir(), "immich-stand.json").delete();
             File[] l = new File(k.getCacheDir(), "immich").listFiles();
             if (l != null) for (File f : l) f.delete();

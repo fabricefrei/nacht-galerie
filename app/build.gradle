@@ -53,4 +53,6 @@ dependencies {
     implementation 'androidx.media3:media3-transformer:1.8.1'
     implementation 'androidx.media3:media3-effect:1.8.1'
     implementation 'androidx.media3:media3-muxer:1.8.1'
+    // FileProvider: bereinigte Kopien an andere Apps weitergeben
+    implementation 'androidx.core:core:1.13.1'
 }

@@ -244,6 +244,8 @@ public class MainActivity extends Activity implements Medien.Fenster {
                 if (Build.VERSION.SDK_INT < 31) return false;
                 runOnUiThread(() -> starte(new Intent(Settings.ACTION_REQUEST_MANAGE_MEDIA, Uri.parse("package:" + getPackageName()))));
                 return true;
+            case "schreiben":
+                return bestaetigen(MediaStore.createWriteRequest(getContentResolver(), uris));
             case "papierkorb":
                 return bestaetigen(MediaStore.createTrashRequest(getContentResolver(), uris, true));
             case "zurueckholen":
