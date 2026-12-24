@@ -153,6 +153,29 @@ public final class Hochladen extends JobService {
         }
     }
 
+    /**
+     * Vergleicht Bilder mit der Prüfsumme, die Immich für sein Gegenstück meldet: [[Nummer, Prüfsumme, Kennung]].
+     * Was gleich ist, wird wie selbst hochgeladen gemerkt und kommt zurück. Geht auch ohne Verbindung zum Server.
+     */
+    static JSONArray verknuepfen(Context c, JSONArray l) throws JSONException {
+        Konto k = new Konto(c);
+        ContentResolver r = c.getContentResolver();
+        JSONArray o = new JSONArray();
+        for (int i = 0; i < l.length(); i++) {
+            JSONArray z = l.getJSONArray(i);
+            try {
+                Aufnahme a = aufnahme(r, z.getLong(0));
+                Uri u = a.uri();
+                if (!Immich.pruefsumme(() -> oeffne(r, u)).equals(z.getString(1))) continue;
+                k.merken(z.getString(0), a.geaendert, z.getString(1), z.getString(2));
+                o.put(z.getLong(0));
+            } catch (IOException | RuntimeException e) {
+                // Nicht lesbar, also gilt das Bild nicht als gleich
+            }
+        }
+        return o;
+    }
+
     /** Welche dieser Bilder liegen Byte für Byte gleich auf Immich? Was sich nicht sicher sagen lässt, fehlt in der Antwort: [[Nummer, Kennung]] */
     static JSONArray gleich(Context c, JSONArray ids) throws IOException, JSONException {
         // Ohne dieses Recht entfernt Android den Aufnahmeort, die Prüfsummen könnten nie stimmen

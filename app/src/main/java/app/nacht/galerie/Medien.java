@@ -326,6 +326,8 @@ final class Medien implements MiniServer.Quelle {
             case "endgueltig":
                 o.weg(o.immich().endgueltig(kennungen(q)), 2);
                 break;
+            case "verknuepfen":
+                return MiniServer.Antwort.json(Hochladen.verknuepfen(k, q.getJSONArray("l")).toString());
             case "gleich":
                 return MiniServer.Antwort.json(Hochladen.gleich(k, q.getJSONArray("ids")).toString());
             case "favorit":

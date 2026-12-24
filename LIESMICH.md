@@ -10,6 +10,7 @@ Wir arbeiten zu zweit an der App. Hier steht, wer wann was gemacht hat, das Neue
 
 | Datum | Wer | Was |
 |---|---|---|
+| 24.12.2026 | Dirk | Bevor «Löschen» ein Bild auch auf Immich entfernt, vergleicht die App die Prüfsumme. Zwei verschiedene Bilder mit gleichem Namen werden so nicht verwechselt |
 | 24.12.2026 | Dirk | Bearbeitete Bilder behalten Aufnahmeort, Kameradaten und die richtige Uhrzeit, auch wenn das Original nur auf Immich liegt. Bilder mit abweichender Zeit auf Handy und Immich stehen nicht mehr doppelt in «Fotos» |
 | 24.12.2026 | Dirk | Von Immich aufs Handy geladene Bilder stehen nicht mehr doppelt in «Fotos» und behalten ihr Datum |
 | 24.12.2026 | Dirk | «Löschen» gilt auf dem Handy und auf Immich, der Papierkorb zeigt beide Orte und fragt vor dem endgültigen Löschen nach. Neu «Speicher freigeben» für Handykopien, die unverändert auf Immich liegen, und ein Hinweis beim Bearbeiten von Videos |
