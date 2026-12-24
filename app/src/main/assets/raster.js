@@ -7,8 +7,8 @@ function spalten(n,p,y){n=Math.max(SPMIN,Math.min(SPMAX,n));if(n===EIN.sp)return
 const v=suchAuf?$('.deck'):$('#haupt .view'),e=p&&kachelZu(p);if(e){const r=e.getBoundingClientRect();v.scrollTop+=r.top+r.height/2-y;beob(v)}anim(v,[{opacity:.35},{opacity:1}],220,'ease-out')}
 let ZO=null;
 document.addEventListener('touchstart',e=>{if(e.touches.length!==2||B||ED||ZG)return;const v=e.target.closest('#haupt .view,.deck.view');if(!v||!v.querySelector('.g4'))return;clearTimeout(hal);sperr=true;const[x,y]=mitte(e.touches),k=document.elementFromPoint(x,y)?.closest('.z[data-p]'),r=v.getBoundingClientRect();ZO={v,d:weite(e.touches)||1,s:1,y,p:k&&von(k.dataset.p)};v.style.transformOrigin=`${x-r.left}px ${y-r.top}px`},{passive:true});
-document.addEventListener('touchmove',e=>{if(!ZO||e.touches.length<2)return;if(e.cancelable)e.preventDefault();ZO.s=weite(e.touches)/ZO.d;ZO.v.style.transform=`scale(${Math.max(.5,Math.min(2,ZO.s))})`},{passive:false});
-for(const x of['touchend','touchcancel'])document.addEventListener(x,e=>{if(!ZO||e.touches.length>1)return;const{v,s,p,y}=ZO;ZO=null;v.style.transform=v.style.transformOrigin='';if(x==='touchcancel')return;const n=Math.round(EIN.sp/s);spalten(n!==EIN.sp?n:s>1.15?EIN.sp-1:s<.87?EIN.sp+1:EIN.sp,p,y)});
+document.addEventListener('touchmove',e=>{if(!ZO||e.touches.length<2)return;if(e.cancelable)e.preventDefault();ZO.s=weite(e.touches)/ZO.d;ZO.v.style.willChange='transform';ZO.v.style.transform=`scale(${Math.max(.5,Math.min(2,ZO.s))})`},{passive:false});
+for(const x of['touchend','touchcancel'])document.addEventListener(x,e=>{if(!ZO||e.touches.length>1)return;const{v,s,p,y}=ZO;ZO=null;v.style.transform=v.style.transformOrigin=v.style.willChange='';if(x==='touchcancel')return;const n=Math.round(EIN.sp/s);spalten(n!==EIN.sp?n:s>1.15?EIN.sp-1:s<.87?EIN.sp+1:EIN.sp,p,y)});
 
 /* ---- Mehrere Bilder auswählen: gedrückt halten und über die Bilder ziehen ----
    Alles zwischen dem ersten Bild und dem Finger wird gewählt. War das erste schon gewählt, wird der Bereich abgewählt.

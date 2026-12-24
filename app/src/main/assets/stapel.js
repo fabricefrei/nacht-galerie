@@ -4,13 +4,13 @@
 let STS=[],STC=null,STM=new Map;
 async function stHol(frisch_){const alt=JSON.stringify(STS);if(!frisch_)STS=await hol('immich/stapel').catch(()=>[]);else{try{STS=await imTu('stapel')}catch(e){console.warn(e);return}await stHoch()}if(JSON.stringify(STS)!==alt){STC=null;veraltet=true;nachziehen()}}
 const stBild=i=>PM.get(i)||P.find(p=>p.im&&p.im===i);
-/* Bilder aus einer schnellen Folge: mindestens drei, höchstens eine Sekunde auseinander, im selben Ordner. Oder die App der Kamera nennt sie so. */
+/* Bilder aus einer schnellen Folge: mindestens drei, höchstens eine Sekunde auseinander, im selben Ordner. Ohne echtes Aufnahmedatum zählt es nicht: Zusammen kopierte Dateien haben oft dieselbe Zeit. Oder die App der Kamera nennt sie so. */
 const stSerie=p=>/BURST-?(\d{10,})/i.exec(p.name)?.[1]||/^(.{8,}?)[._-]BURST/i.exec(p.name)?.[1]||'';
 function stG(){const a=alle();if(STC===a)return STM;STC=a;STM=new Map;if(S.pick)return STM;const rein=(art,id,l)=>{l=[...new Set(l)].filter(p=>p&&!p.weg&&!STM.has(p.id));if(l.length<2)return;const g={art,id,l,haupt:l[0]};for(const p of l)STM.set(p.id,g)};
 for(const[id,l]of STS)rein('im',id,l.map(i=>IMM.get(i)));for(const l of EIN.stp)rein('ap','',l.map(stBild));if(!EIN.ser)return STM;
 const nein=new Set(EIN.serN),auto=l=>{const g=l.filter(p=>!STM.has(p.id));if(g.length>2&&!nein.has(+l.at(-1).d))rein('auto',+l.at(-1).d,[g.find(p=>p.fav)||g.find(p=>/COVER/i.test(p.name))||g[0],...g])},namen=new Map;
 for(const p of a)if(!p.vid){const k=stSerie(p);if(k)namen.has(k)?namen.get(k).push(p):namen.set(k,[p])}for(const l of namen.values())auto(l);
-let f=[];for(const p of a){if(p.vid||p.frd||/screenshot|whatsapp|download|bildschirm/i.test(p.ord))continue;const v=f.at(-1);if(v&&v.d-p.d<=1000&&v.ord===p.ord&&Math.max(v.w,v.h)===Math.max(p.w,p.h)){f.push(p);continue}if(f.length>2)auto(f);f=[p]}if(f.length>2)auto(f);return STM}
+let f=[];for(const p of a){if(p.vid||p.frd||!p.ech&&!(p.kamR||'').trim()||/screenshot|whatsapp|download|bildschirm/i.test(p.ord))continue;const v=f.at(-1);if(v&&v.d-p.d<=1000&&v.ord===p.ord&&Math.max(v.w,v.h)===Math.max(p.w,p.h)){f.push(p);continue}if(f.length>2)auto(f);f=[p]}if(f.length>2)auto(f);return STM}
 const stK=p=>S.tab==='foto'&&!suchAuf&&!KA.an?(g=>g?.haupt===p?g:null)(stG().get(p.id)):null,stOben=p=>{const g=stG().get(p.id);return!g||g.haupt===p},stH=p=>stG().get(p.id)?.haupt||p;
 /* Im Betrachter: die übrigen Bilder des Stapels als eigene Reihe */
 function stAkt(p){const e=B.box.querySelector('.stl'),g=B.fremd||p.weg?null:stG().get(p.id),an=g&&!g.l.some(q=>q!==p&&B.v.includes(q));B.stl=an?g.l:null;e.hidden=!an;if(!an)return;const l=[...g.l].sort((a,b)=>a.d-b.d||(a.name<b.name?-1:1));e.innerHTML=`<div class="stb">${l.map(q=>`<button data-a="stz" data-id="${q.id}" class="${q===p?'an':''}" aria-label="${q===g.haupt?'Hauptbild':'Bild im Stapel'}">${bild(q)}${q===g.haupt?`<i></i>`:''}</button>`).join('')}</div><div class="chips">${p===g.haupt?'':'<button data-a="sthaupt">Als Hauptbild</button>'}<button data-a="stweg">Stapel auflösen</button></div>`;e.querySelector('.an')?.scrollIntoView({inline:'center',block:'nearest'})}

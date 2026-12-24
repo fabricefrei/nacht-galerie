@@ -10,6 +10,7 @@ Wir arbeiten zu zweit an der App. Hier steht, wer wann was gemacht hat, das Neue
 
 | Datum | Wer | Was |
 |---|---|---|
+| 24.12.2026 | Dirk | Scrollen, Schnellgriff und Regler im Bildeditor flüssiger gemacht. Als Serie gelten nur noch Bilder mit echtem Aufnahmedatum, zusammen kopierte Bilder wurden vorher fälschlich gestapelt |
 | 24.12.2026 | Dirk | Bildeditor erweitert: Horizont automatisch gerade richten, Perspektive senkrecht und waagrecht, einzelne Farben, Gradationskurve mit Histogramm, Bereiche mit Verlauf, Kreis oder Pinsel, Flecken wegretuschieren, eigene Filter, Vergrössern mit zwei Fingern und derselbe Look für mehrere Bilder («Erstellen», «Gleich bearbeiten») |
 | 24.12.2026 | Dirk | Übersicht «Fotos» für sehr viele Bilder beschleunigt: Mit rund 10 000 Bildern öffnet sie sich im Test viermal so schnell und hakt beim Scrollen nicht mehr |
 | 24.12.2026 | Dirk | Neu: alte Fotos durch Wischen aufräumen, doppelte Bilder finden, Serienbilder als Stapel, Einzelbild aus einem Video, Diashow je Album, HDR-Fotos in voller Helligkeit (ab Android 14), «Kürzlich hinzugefügt», ähnliche Bilder, Text in Fotos kopieren, Alben nach Regeln, Alben in Alben, Kommentare und Herzen in geteilten Alben, Bilder der anderen in «Fotos» (abschaltbar), Alben offline, Collage und GIF. Der API-Schlüssel braucht dafür zusätzlich die Rechte duplicate, activity und stack |

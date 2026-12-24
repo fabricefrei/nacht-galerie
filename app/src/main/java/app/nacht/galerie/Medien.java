@@ -201,7 +201,9 @@ final class Medien implements MiniServer.Quelle {
                 o.append('[').append(c.getLong(0)).append(',').append(c.getInt(1) == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO ? 1 : 0)
                         .append(',').append(quote(c.getString(2))).append(',').append(zeit).append(',').append(c.getInt(5)).append(',').append(c.getInt(6))
                         .append(',').append(c.getLong(7)).append(',').append(c.getLong(8)).append(',').append(quote(c.getString(9)))
-                        .append(',').append(quote(c.getString(10))).append(',').append(c.getInt(11)).append(',').append(geaendert).append(',').append(c.getLong(12)).append(']');
+                        .append(',').append(quote(c.getString(10))).append(',').append(c.getInt(11)).append(',').append(geaendert).append(',').append(c.getLong(12))
+                        /* 1: echtes Aufnahmedatum. Android setzt sonst teils die Dateizeit ein. */
+                        .append(',').append(!c.isNull(3) && c.getLong(3) > 0 && c.getLong(3) / 1000 != geaendert ? 1 : 0).append(']');
             }
         }
         return o.append(']').toString();
