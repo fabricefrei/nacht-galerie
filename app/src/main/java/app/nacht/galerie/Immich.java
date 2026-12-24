@@ -502,6 +502,19 @@ class Immich {
         json("DELETE", "/assets", ids(l).put("force", false));
     }
 
+    /** Alben, Herz und Freigaben eines Bilds auf ein anderes übertragen. */
+    void uebertragen(String alt, String neu) throws IOException, JSONException {
+        try {
+            json("PUT", "/assets/copy", new JSONObject().put("sourceId", id(alt)).put("targetId", id(neu)));
+        } catch (Fehler e) {
+            if (e.code != 403 && e.code != 404 && e.code != 400) throw e;
+            // Ältere Version oder Schlüssel ohne asset.copy: wenigstens die Alben und das Herz
+            JSONArray a = new JSONArray(json("GET", "/albums?assetId=" + id(alt), null));
+            for (int i = 0; i < a.length(); i++) json("PUT", "/albums/" + id(a.getJSONObject(i).getString("id")) + "/assets", new JSONObject().put("ids", new JSONArray().put(neu)));
+            if (new JSONObject(json("GET", "/assets/" + alt, null)).optBoolean("isFavorite")) favorit(java.util.Collections.singletonList(neu), true);
+        }
+    }
+
     void zurueckholen(List<String> l) throws IOException, JSONException {
         json("POST", "/trash/restore/assets", ids(l));
     }

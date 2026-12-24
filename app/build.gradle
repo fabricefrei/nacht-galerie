@@ -34,9 +34,23 @@ android {
             release { signingConfig signingConfigs.nacht }
         }
     }
+    buildTypes {
+        // Media3 ist gross. Weglassen, was die App davon nicht braucht, hält die APK klein.
+        all {
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
     lint { abortOnError false }
+}
+
+dependencies {
+    // Videos schneiden und Farben einrechnen
+    implementation 'androidx.media3:media3-transformer:1.8.1'
+    implementation 'androidx.media3:media3-effect:1.8.1'
+    implementation 'androidx.media3:media3-muxer:1.8.1'
 }

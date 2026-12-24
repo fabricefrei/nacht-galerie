@@ -102,6 +102,8 @@ final class Medien implements MiniServer.Quelle {
                 return MiniServer.Antwort.json(info(uri(t[1], f)));
             case "sichern":
                 return post ? MiniServer.Antwort.json(sichern(f, inhalt)) : null;
+            case "video":
+                return video(t[1], post ? lesen(inhalt) : null);
             case "tu":
                 return post ? MiniServer.Antwort.json("{\"ok\":" + tu(t[1], text(inhalt)) + "}") : null;
             default:
@@ -245,6 +247,154 @@ final class Medien implements MiniServer.Quelle {
         return l;
     }
 
+    /** Fertig gerechnetes Video, das noch auf seinen Platz wartet. */
+    private File videoFertig() {
+        return new File(k.getCacheDir(), "video-fertig.mp4");
+    }
+
+    private interface Arbeit {
+        Object tun() throws Exception;
+    }
+
+    /** Ergebnis des letzten Auftrags: null solange er läuft. */
+    private volatile JSONObject videoErgebnis = new JSONObject();
+    private boolean videoArbeitet;
+
+    /** Umrechnen und Hochladen dauern oft länger, als der Browser auf eine Antwort wartet. Darum fragt die Oberfläche nach dem Stand. */
+    private synchronized void auftrag(Arbeit a) throws IOException {
+        if (videoArbeitet) throw new IOException("Es wird schon ein Video gesichert");
+        videoArbeitet = true;
+        videoErgebnis = null;
+        new Thread(() -> {
+            JSONObject e = new JSONObject();
+            try {
+                try {
+                    e.put("erg", a.tun());
+                } catch (Exception x) {
+                    android.util.Log.w("NachtGalerie", "Video", x);
+                    e.put("fehler", x instanceof IOException && x.getMessage() != null ? x.getMessage() : String.valueOf(x));
+                }
+            } catch (JSONException x) {
+                throw new IllegalStateException(x);
+            } finally {
+                synchronized (this) {
+                    videoArbeitet = false;
+                    videoErgebnis = e;
+                }
+            }
+        }, "Video").start();
+    }
+
+    private String videoRechnen(JSONObject q) throws IOException, JSONException {
+        String id = q.getString("id");
+        File quelle = null;
+        File ziel = videoFertig();
+        try {
+            Uri u;
+            if (id.startsWith("i")) {
+                quelle = File.createTempFile("video", null, k.getCacheDir());
+                try (OutputStream o = new FileOutputStream(quelle)) {
+                    new Konto(k).immich().laden(id.substring(1), o);
+                }
+                u = Uri.fromFile(quelle);
+            } else {
+                u = uri(id, java.util.Collections.singletonMap("vid", "1"));
+            }
+            JSONArray a = q.optJSONArray("f");
+            float[] w = a == null ? null : new float[]{(float) a.getDouble(0), (float) a.getDouble(1), (float) a.getDouble(2), (float) a.getDouble(3)};
+            Video.rechnen(k, u, ziel, q.getLong("von"), q.getLong("bis"), w, q.getLong("zeit"));
+            return "";
+        } catch (IOException | RuntimeException e) {
+            ziel.delete();
+            throw e;
+        } finally {
+            if (quelle != null) quelle.delete();
+        }
+    }
+
+    private JSONObject videoSichern(JSONObject q) throws IOException, JSONException {
+        try {
+            return new JSONObject().put("gr", videoFertig().length()).put("id", q.getString("id").startsWith("i") ? "i" + videoHoch(q) : videoAblegen(q));
+        } finally {
+            videoFertig().delete();
+        }
+    }
+
+    private MiniServer.Antwort video(String was, JSONObject q) throws IOException, JSONException {
+        if (q == null) {
+            JSONObject e = videoErgebnis;
+            return MiniServer.Antwort.json(e != null ? e.toString() : "{\"p\":" + Video.stand() + "}");
+        }
+        switch (was) {
+            case "abbruch":
+                Video.abbrechen();
+                return MiniServer.Antwort.json("{}");
+            case "rechnen":
+                Video.bereit();
+                auftrag(() -> videoRechnen(q));
+                return MiniServer.Antwort.json("{}");
+            case "sichern":
+                auftrag(() -> videoSichern(q));
+                return MiniServer.Antwort.json("{}");
+            case "hoch":
+                auftrag(() -> Hochladen.einzeln(k, q.getLong("id")));
+                return MiniServer.Antwort.json("{}");
+            case "fertig": {
+                // Erst jetzt wird das neue Video sichtbar, oder es verschwindet wieder, weil das Original bleiben soll
+                Uri u = ContentUris.withAppendedId(VIDEOS, q.getLong("id"));
+                if (q.getBoolean("ok")) {
+                    ContentValues v = new ContentValues();
+                    v.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                    r.update(u, v, null, null);
+                } else {
+                    r.delete(u, null, null);
+                }
+                return MiniServer.Antwort.json("{}");
+            }
+            default:
+                return null;
+        }
+    }
+
+    private String videoHoch(JSONObject q) throws IOException, JSONException {
+        File d = videoFertig();
+        Immich.Oeffner auf = () -> new FileInputStream(d);
+        return new Konto(k).immich().hochladen(q.getString("name"), "video/mp4", d.length(), q.getLong("zeit"), System.currentTimeMillis(), Immich.pruefsumme(auf), auf);
+    }
+
+    /** Legt das Video noch unsichtbar in den MediaStore, beim Ersetzen in den Ordner des Originals. */
+    private long videoAblegen(JSONObject q) throws IOException, JSONException {
+        String pfad = null;
+        if (q.getBoolean("ersetze")) {
+            try (Cursor c = r.query(ContentUris.withAppendedId(VIDEOS, q.getLong("id")), new String[]{MediaStore.MediaColumns.RELATIVE_PATH}, null, null, null)) {
+                if (c != null && c.moveToFirst()) pfad = c.getString(0);
+            }
+        }
+        ContentValues v = new ContentValues();
+        v.put(MediaStore.MediaColumns.DISPLAY_NAME, q.getString("name"));
+        v.put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4");
+        v.put(MediaStore.MediaColumns.RELATIVE_PATH, pfad == null ? Environment.DIRECTORY_MOVIES + "/Nacht Galerie" : pfad);
+        v.put(MediaStore.MediaColumns.IS_PENDING, 1);
+        Uri ort = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+        Uri ziel;
+        try {
+            ziel = r.insert(ort, v);
+        } catch (IllegalArgumentException e) {
+            // In manche Ordner lässt Android keine Videos schreiben, zum Beispiel in «Download»
+            v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/Nacht Galerie");
+            ziel = r.insert(ort, v);
+        }
+        if (ziel == null) throw new IOException("Android hat keinen Speicherplatz bereitgestellt");
+        try (InputStream in = new FileInputStream(videoFertig()); OutputStream o = r.openOutputStream(ziel, "w")) {
+            if (o == null) throw new IOException("Datei nicht beschreibbar");
+            kopiere(in, o);
+        } catch (IOException | RuntimeException e) {
+            r.delete(ziel, null, null);
+            throw e;
+        }
+        return ContentUris.parseId(ziel);
+    }
+
     private MiniServer.Antwort immich(String[] t, Map<String, String> f, InputStream inhalt, boolean post) throws Exception {
         Konto o = new Konto(k);
         String was = t[1];
@@ -323,6 +473,14 @@ final class Medien implements MiniServer.Quelle {
                 o.immich().zurueckholen(kennungen(q));
                 o.weg(kennungen(q), 0);
                 break;
+            case "ersetzt": {
+                // Album, Herz und Freigaben gehen auf die neue Fassung über, erst dann kommt die alte in den Papierkorb
+                String alt = q.getString("alt").substring(1);
+                o.immich().uebertragen(alt, q.getString("neu").substring(1));
+                o.immich().papierkorb(java.util.Collections.singletonList(alt));
+                o.weg(java.util.Collections.singletonList(alt), 1);
+                break;
+            }
             case "endgueltig":
                 o.weg(o.immich().endgueltig(kennungen(q)), 2);
                 break;
