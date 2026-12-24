@@ -35,12 +35,14 @@ function diaKn(){const d=$('#dia');if(!d)return;d.querySelector('[data-a=diamix]
 const diaRuhe=()=>{clearTimeout(DIA.kt);$('#dia').classList.remove('ruhe');DIA.kt=setTimeout(()=>{if(DIA&&!DIA.halt)$('#dia')?.classList.add('ruhe')},2600)};
 /* Weiter geht es erst, wenn das Bild da ist und seine Zeit hatte. Ein Video läuft bis zu seinem Ende. */
 function diaBild(){const d=$('#dia'),D=DIA;if(!d||!D)return;const p=D.l[D.i],alt=d.querySelector('.ds:not(.alt)'),s=document.createElement('div'),nr=D.nr=(D.nr||0)+1,da=()=>DIA===D&&D.nr===nr;clearTimeout(D.w);D.bereit=false;s.className='ds';s.innerHTML=`<img class="dh" alt="" src="${p.src}">${p.vid?`<video src="${p.vid}" poster="${p.src}" muted playsinline ${fil(p)}></video>`:`<img alt="" src="${p.gross}">`}`;d.prepend(s);
-const m=s.lastChild,zeigen=()=>{if(!da()||D.bereit)return;D.bereit=true;if(alt){alt.classList.add('alt');s.before(alt);anim(s,[{opacity:0},{opacity:1}],700,'ease-in-out').then(()=>alt.remove())}diaZeit()};
+const m=s.lastChild,zeigen=()=>{if(!da()||D.bereit)return;D.bereit=true;if(alt){alt.classList.add('alt');s.before(alt);anim(s,[{opacity:0},{opacity:1}],700,'ease-in-out').then(()=>{vidStill(alt);alt.remove()})}diaZeit()};
 if(p.vid){m.currentTime=p.von||0;m.onloadeddata=()=>{zeigen();if(!D.halt)m.play().catch(()=>{})};m.ontimeupdate=()=>{if(p.bis&&m.currentTime>=p.bis&&da()){m.pause();diaGeh(1)}};m.onended=()=>{if(da())diaGeh(1)}}else{m.onload=zeigen;const n=D.l[(D.i+1)%D.l.length];if(!n.vid)new Image().src=n.gross}
 m.onerror=()=>{if(da()&&!D.bereit)D.w=setTimeout(()=>{if(da())D.f=(D.f||0)+1,D.f>D.l.length?diaZu():diaGeh(1)},900)}}
 function diaZeit(){const D=DIA,nr=D.nr;clearTimeout(D.w);if(D.halt||!D.bereit||D.l[D.i].vid)return;D.f=0;D.w=setTimeout(()=>{if(DIA!==D||D.nr!==nr)return;if(document.hidden)diaZeit();else diaGeh(1)},D.dt*1000)}
 function diaGeh(n){if(DIA.l.length===1&&!DIA.l[0].vid)return;DIA.i=(DIA.i+n+DIA.l.length)%DIA.l.length;diaBild()}
-function diaZu(){clearTimeout(DIA.w);clearTimeout(DIA.kt);tu('schlaf');geist($('#dia'),[{opacity:1},{opacity:0}],220);$('#ebene').innerHTML='';const dt=DIA.dt;DIA={dt}}
+/* Ein Video, das beim Entfernen noch läuft, kann den Bildschirm wach halten */
+const vidStill=e=>{for(const v of e?.querySelectorAll('video')||[]){v.onended=v.ontimeupdate=v.onerror=v.onloadeddata=null;v.pause();v.removeAttribute('src');v.load()}};
+function diaZu(){vidStill($('#dia'));clearTimeout(DIA.w);clearTimeout(DIA.kt);tu('schlaf');geist($('#dia'),[{opacity:1},{opacity:0}],220);$('#ebene').innerHTML='';const dt=DIA.dt;DIA={dt}}
 Object.assign(A,{diaan(){diaAuf(liste)},diazu:diaZu,diat(){if($('#dia').classList.contains('ruhe'))diaRuhe();else if(!DIA.halt)$('#dia').classList.add('ruhe')},diav(){diaGeh(1);diaRuhe()},diaz(){diaGeh(-1);diaRuhe()},
 diap(){DIA.halt=!DIA.halt;const v=$('#dia .ds:not(.alt) video');if(v)DIA.halt?v.pause():v.play().catch(()=>{});diaKn();diaZeit();diaRuhe()},diadt(e){DIA.dt=+e.dataset.k;diaKn();diaZeit();diaRuhe()},
 diamix(){const D=DIA,p=D.l[D.i];D.mix=!D.mix;D.l=[...D.v];if(D.mix){for(let i=D.l.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[D.l[i],D.l[j]]=[D.l[j],D.l[i]]}}D.i=D.l.indexOf(p);diaKn();diaRuhe()}});

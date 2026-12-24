@@ -262,10 +262,7 @@ public class MainActivity extends Activity implements Medien.Fenster {
             case "wach":
             case "schlaf":
                 // Während einer Diashow soll der Bildschirm anbleiben
-                runOnUiThread(() -> {
-                    if (befehl.equals("wach")) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                    else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                });
+                runOnUiThread(() -> findViewById(android.R.id.content).setKeepScreenOn(befehl.equals("wach")));
                 return true;
             case "standard":
                 runOnUiThread(() -> starte(new Intent(Build.VERSION.SDK_INT >= 31 ? Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS : Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))));

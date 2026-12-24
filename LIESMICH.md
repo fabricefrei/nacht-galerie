@@ -10,6 +10,7 @@ Wir arbeiten zu zweit an der App. Hier steht, wer wann was gemacht hat, das Neue
 
 | Datum | Wer | Was |
 |---|---|---|
+| 24.12.2026 | Dirk | Nach einer Diashow geht der Bildschirm wieder von selbst aus, Doppeltippen vergrössert auch HDR-Fotos, und die Rückfrage beim Löschen nennt alle Bilder, die auf Immich in den Papierkorb kommen |
 | 24.12.2026 | Dirk | Ein Video, das ohne Verbindung zu Immich ersetzt wurde, wird dort beim nächsten Abgleich ersetzt. Beim Sichern von Videos bleibt der Aufnahmeort auch erhalten, wenn die Kamera ihn nur im Feld «loci» speichert. Netzfehler stehen ohne technischen Text da |
 | 24.12.2026 | Dirk | Scrollen, Schnellgriff und Regler im Bildeditor flüssiger gemacht. Als Serie gelten nur noch Bilder mit echtem Aufnahmedatum, zusammen kopierte Bilder wurden vorher fälschlich gestapelt |
 | 24.12.2026 | Dirk | Bildeditor erweitert: Horizont automatisch gerade richten, Perspektive senkrecht und waagrecht, einzelne Farben, Gradationskurve mit Histogramm, Bereiche mit Verlauf, Kreis oder Pinsel, Flecken wegretuschieren, eigene Filter, Vergrössern mit zwei Fingern und derselbe Look für mehrere Bilder («Erstellen», «Gleich bearbeiten») |
