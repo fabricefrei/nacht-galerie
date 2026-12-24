@@ -10,6 +10,7 @@ Wir arbeiten zu zweit an der App. Hier steht, wer wann was gemacht hat, das Neue
 
 | Datum | Wer | Was |
 |---|---|---|
+| 24.12.2026 | Dirk | Bildeditor erweitert: Horizont automatisch gerade richten, Perspektive senkrecht und waagrecht, einzelne Farben, Gradationskurve mit Histogramm, Bereiche mit Verlauf, Kreis oder Pinsel, Flecken wegretuschieren, eigene Filter, Vergrössern mit zwei Fingern und derselbe Look für mehrere Bilder («Erstellen», «Gleich bearbeiten») |
 | 24.12.2026 | Dirk | Übersicht «Fotos» für sehr viele Bilder beschleunigt: Mit rund 10 000 Bildern öffnet sie sich im Test viermal so schnell und hakt beim Scrollen nicht mehr |
 | 24.12.2026 | Dirk | Neu: alte Fotos durch Wischen aufräumen, doppelte Bilder finden, Serienbilder als Stapel, Einzelbild aus einem Video, Diashow je Album, HDR-Fotos in voller Helligkeit (ab Android 14), «Kürzlich hinzugefügt», ähnliche Bilder, Text in Fotos kopieren, Alben nach Regeln, Alben in Alben, Kommentare und Herzen in geteilten Alben, Bilder der anderen in «Fotos» (abschaltbar), Alben offline, Collage und GIF. Der API-Schlüssel braucht dafür zusätzlich die Rechte duplicate, activity und stack |
 | 24.12.2026 | Dirk | Neu: Ordner in «Fotos» ausblenden, Bilder je Zeile mit zwei Fingern oder in den Einstellungen ändern, mehrere Bilder durch Ziehen auswählen, ohne Ort und Kameradaten teilen, Dateien umbenennen und in Ordner verschieben, Personen von Immich unter «Alben» |
@@ -58,6 +59,7 @@ Git ignoriert beide Dateien. Ohne sie wird die Release-Version nicht signiert.
 - `assets/regeln.js`: Alben nach Regeln, Alben in Alben
 - `assets/stapel.js`: Serienbilder und Stapel
 - `assets/zuzweit.js`: Bilder der anderen, Kommentare
+- `assets/editor.js`, `assets/werkzeuge.js`: Bildeditor, weitere Werkzeuge (Perspektive, Farben, Kurve, Bereiche, Retusche, mehrere Bilder)
 - `assets/collage.js`, `assets/gifwerk.js`: Collage und GIF
 - `MiniServer.java`: gibt der Oberfläche Bilder, nur auf 127.0.0.1 und mit Zufallsschlüssel
 - `assets/`: Oberfläche, Editor und RAW-Decoder. Farbprofile der Kameras stammen aus LibRaw.

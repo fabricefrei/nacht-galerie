@@ -1,6 +1,6 @@
 /* ---- Aus ausgewählten Bildern etwas Neues machen: Collage, GIF, Stapel, Diashow ---- */
 let ERST=[],COL=null;
-function erstB(l){ERST=l;const f=l.filter(p=>!p.vid).length,z=(a,i,n,an,t)=>`<button data-a="${a}" ${an?'':'disabled style="opacity:.45"'}>${ic(i)}${n}<small>${t}</small></button>`;blatt(`<h2>Aus ${mz(l.length,'Bild','Bildern')}</h2><div class="liste">${z('colan','raster','Collage',f>1&&f<10,'2 bis 9 Fotos')}${z('gifan','film','GIF',f>1&&f<61,'2 bis 60 Fotos')}${z('stan','stapel','Stapel',f>1,'steht dann nur einmal in «Fotos»')}${z('diaw','dia','Diashow',l.length>0,'')}</div>`)}
+function erstB(l){ERST=l;const f=l.filter(p=>!p.vid).length,z=(a,i,n,an,t)=>`<button data-a="${a}" ${an?'':'disabled style="opacity:.45"'}>${ic(i)}${n}<small>${t}</small></button>`;blatt(`<h2>Aus ${mz(l.length,'Bild','Bildern')}</h2><div class="liste">${z('colan','raster','Collage',f>1&&f<10,'2 bis 9 Fotos')}${z('gifan','film','GIF',f>1&&f<61,'2 bis 60 Fotos')}${z('mban','regler','Gleich bearbeiten',f>0,'ein Look für alle')}${z('stan','stapel','Stapel',f>1,'steht dann nur einmal in «Fotos»')}${z('diaw','dia','Diashow',l.length>0,'')}</div>`)}
 /* Über den Hauptanschluss laden: Von einem anderen Anschluss dürfte die Seite das Ergebnis nicht auslesen */
 const colBild=async p=>{const r=await fetch((/gif|webp/.test(p.mime)?'datei/':'gross/')+p.id+p.q);if(!r.ok)throw Error('Ein Bild konnte nicht geladen werden');return createImageBitmap(await r.blob())};
 const FORM=[['1:1',1],['4:5',.8],['3:4',.75],['4:3',4/3],['16:9',16/9]];
