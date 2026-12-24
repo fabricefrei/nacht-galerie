@@ -71,6 +71,17 @@ class Immich {
         return c;
     }
 
+    /** Meldung für die Oberfläche. Netzfehler ohne technischen Text, alles andere wie es ist. */
+    static String klartext(Throwable e) {
+        String t = String.valueOf(e.getMessage());
+        if (e instanceof Fehler) return t;
+        if (e instanceof java.net.SocketException || e instanceof java.net.SocketTimeoutException || e instanceof java.net.UnknownHostException
+                || e instanceof javax.net.ssl.SSLException || e instanceof java.net.ProtocolException
+                || e instanceof IOException && Pattern.compile("unexpected end of stream|okhttp", Pattern.CASE_INSENSITIVE).matcher(t).find())
+            return "Immich ist gerade nicht erreichbar";
+        return e instanceof IOException && e.getMessage() != null ? t : String.valueOf(e);
+    }
+
     private static HttpURLConnection pruefen(HttpURLConnection c) throws IOException {
         int code = c.getResponseCode();
         if (code >= 200 && code < 300) return c;

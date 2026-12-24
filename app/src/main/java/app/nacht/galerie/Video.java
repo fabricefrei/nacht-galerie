@@ -74,6 +74,7 @@ final class Video {
         } catch (RuntimeException e) {
             // Dann mit den Vorgaben von Android rechnen
         }
+        if (ort == null) ort = loci(k, quelle);
         MediaItem.ClippingConfiguration.Builder s = new MediaItem.ClippingConfiguration.Builder().setStartPositionMs(von);
         if (bis > 0) s.setEndPositionMs(bis);
         EditedMediaItem.Builder e = new EditedMediaItem.Builder(new MediaItem.Builder().setUri(quelle).setClippingConfiguration(s.build()).build());
@@ -153,6 +154,54 @@ final class Video {
     static float[] ort(String s) {
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("^([+-][0-9.]+)([+-][0-9.]+).*").matcher(s == null ? "" : s);
         return m.matches() ? new float[]{Float.parseFloat(m.group(1)), Float.parseFloat(m.group(2))} : null;
+    }
+
+    /** Manche Kameras speichern den Ort nur nach 3GPP im Feld «loci», das Android nicht liest: moov, udta, loci suchen. */
+    static float[] loci(Context k, Uri quelle) {
+        try (android.os.ParcelFileDescriptor d = k.getContentResolver().openFileDescriptor(quelle, "r");
+             java.nio.channels.FileChannel c = new java.io.FileInputStream(d.getFileDescriptor()).getChannel()) {
+            long[] moov = feld(c, 0, c.size(), "moov");
+            long[] udta = moov == null ? null : feld(c, moov[0], moov[1], "udta");
+            long[] l = udta == null ? null : feld(c, udta[0], udta[1], "loci");
+            if (l == null) return null;
+            java.nio.ByteBuffer b = lies(c, l[0], (int) Math.min(l[1] - l[0], 2000));
+            // Version und Sprache, dann ein Name mit Nullzeichen am Ende (UTF-8, oder UTF-16 mit Kennung), die Art, Länge, Breite
+            int p = 6;
+            if ((b.get(p) & 0xff) >= 0xfe) {
+                while (b.getShort(p) != 0) p += 2;
+                p += 2;
+            } else {
+                while (b.get(p) != 0) p++;
+                p++;
+            }
+            float lon = b.getInt(p + 1) / 65536f, lat = b.getInt(p + 5) / 65536f;
+            return Math.abs(lat) > 90 || Math.abs(lon) > 180 || lat == 0 && lon == 0 ? null : new float[]{lat, lon};
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** Anfang und Ende des Inhalts eines MP4-Feldes, oder null. */
+    static long[] feld(java.nio.channels.FileChannel c, long von, long bis, String name) throws IOException {
+        while (von + 8 <= bis) {
+            java.nio.ByteBuffer b = lies(c, von, 16);
+            long n = b.getInt(0) & 0xffffffffL;
+            int kopf = 8;
+            if (n == 1) {
+                n = b.getLong(8);
+                kopf = 16;
+            } else if (n == 0) n = bis - von;
+            if (n < kopf) return null;
+            if (new String(b.array(), 4, 4, java.nio.charset.StandardCharsets.ISO_8859_1).equals(name)) return new long[]{von + kopf, Math.min(bis, von + n)};
+            von += n;
+        }
+        return null;
+    }
+
+    private static java.nio.ByteBuffer lies(java.nio.channels.FileChannel c, long von, int n) throws IOException {
+        java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(n);
+        while (b.hasRemaining() && c.read(b, von + b.position()) > 0) ;
+        return b;
     }
 
     static boolean abgebrochen() {

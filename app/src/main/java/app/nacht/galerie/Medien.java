@@ -333,7 +333,7 @@ final class Medien implements MiniServer.Quelle {
                     e.put("erg", a.tun());
                 } catch (Exception x) {
                     android.util.Log.w("NachtGalerie", "Video", x);
-                    e.put("fehler", x instanceof IOException && x.getMessage() != null ? x.getMessage() : String.valueOf(x));
+                    e.put("fehler", Immich.klartext(x));
                 }
             } catch (JSONException x) {
                 throw new IllegalStateException(x);

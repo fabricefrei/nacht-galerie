@@ -63,6 +63,8 @@ const txt=async w=>{const x=await fetch(w);if(!x.ok)throw Error(await x.text());
 async function laden(){const t0=performance.now(),[st,t,k,d,sl,al]=await Promise.all([hol('status'),txt('liste'),hol('immich/konto').catch(()=>({da:false})),txt('immich/stand').catch(()=>'{}'),txt('immich/liste').catch(()=>'[]'),txt('immich/alben').catch(()=>'{}')]);STAT=st;IM=k;const n=t+d+sl+al;if(n===listeAlt)return false;listeAlt=n;STAND=JSON.parse(d);
 const L=JSON.parse(t),R=JSON.parse(sl),W=z=>{if(!bereit)return ZU[z[0]];const w=ZU.weg_?.[z[0]];if(!w)return null;delete ZU.weg_[z[0]];return w};const lok=L.map(z=>eintrag(z,W(z)));
 /* Gleiche Aufnahme auf Handy und Server nur einmal zeigen: über Prüfsumme, sonst über Name und Zeit */
+/* er: ersetzt auf Immich noch diese alte Fassung. Bis das nachgeholt ist, steht die alte nirgends. Ist sie auf dem Handy zurückgeholt, bleibt sie. */
+const ERS=new Set,zurH=new Set(lok.filter(p=>!p.weg&&STAND[p.id]).map(p=>'i'+STAND[p.id][2]));for(const p of lok)if(p.er){if(p.weg||zurH.has(p.er))p.er=null;else ERS.add(p.er)}
 const S1=new Map,N=new Map,T1=new Map,WI=new Set,WS=new Set(R.filter(z=>z[10]).map(z=>z[0]));for(const p of lok){p.im=p.imT=p.imW=p.imS=null;const s=STAND[p.id];if(p.weg){if(p.iw){WI.add(p.iw);p.im=p.iw}/* Im Papierkorb zählt nur, was sicher dasselbe ist: «Endgültig» löscht beide */if(s)T1.set('i'+s[2],p);continue}if(s&&s[0]===p.g){S1.set(s[1],p);S1.set('i'+s[2],p)}N.set(p.name.toLowerCase()+'|'+Math.floor(p.d/1000),p)}
 for(const p of lok)if(!p.weg&&FRISCH.has(p.id)&&!WS.has('i'+FRISCH.get(p.id)))p.im=FRISCH.get(p.id);
 /* Weicht die Zeit ab, weil in der Datei kein Aufnahmedatum oder keine Zeitzone steht, sind gleicher Name und gleiche Grösse nur ein
@@ -71,7 +73,7 @@ const G=new Map(lok.filter(p=>p.gr&&!p.weg).map(p=>[p.name.toLowerCase()+'|'+p.g
 /* Liegt eine Aufnahme auf dem Handy und auf Immich im Papierkorb, steht sie auch dort nur einmal */
 const zuZ=z=>{if(z[10])return T1.get(z[0]);const u=Math.floor(z[3]/1000),nm=z[2].toLowerCase()+'|';return S1.get(z[0])||S1.get(z[13])||N.get(nm+u)||N.get(nm+(u-1))||N.get(nm+(u+1))};
 const fern=[],zu=(z,q)=>{if(q&&q.ord==='Von Immich')q.d=new Date(z[3]);if(q&&z[10]){q.im=z[0];q.imW=1}else if(q){q.im=z[0];q.imT=1;q.imS=z[13];/* Eine Liste von vor der letzten Übertragung kennt das neue Herz noch nicht */if(!(q.imZ>t0))q.imF=!!z[12];q.imM=z.slice(14)}else{const e=eintrag(z,W(z));e.imM=z.slice(14);fern.push(e)}};
-for(const z of R){if(!z[10]&&(WS.has(z[0])||WI.has(z[0])))continue;const q=zuZ(z),v=q||z[10]?null:G.get(z[2].toLowerCase()+'|'+z[7]);if(v)VERD.push([v,z]);zu(z,q)}
+for(const z of R){if(!z[10]&&ERS.has(z[0]))continue;if(!z[10]&&(WS.has(z[0])||WI.has(z[0])))continue;const q=zuZ(z),v=q||z[10]?null:G.get(z[2].toLowerCase()+'|'+z[7]);if(v)VERD.push([v,z]);zu(z,q)}
 VERD=VERD.filter(([p,z])=>!p.imT&&!GEPR.has(p.id+z[0]+p.g));if(VERD.length)setTimeout(verdAb,300);
 P=lok.concat(fern);for(const[i,p]of PM)if(String(i)[0]==='x')P.push(p);PM=new Map(P.map(p=>[p.id,p]));cAlle=null;setIA(k.da?JSON.parse(al):{});immAn();metaAn();setTimeout(metaHol,bereit?0:700);rueck();return true}
 /* Handybild und Immich-Bild über die Prüfsumme vergleichen. Gleiche merkt sich die App, dann gehören sie fest zusammen. */
@@ -79,13 +81,13 @@ let VERD=[],verdL=false;const GEPR=new Set,sicher=p=>!p.imT||STAND[p.id]?.[0]===
 async function gleiche(l){const o=new Set;for(let i=0;i<l.length;i+=20){const t=l.slice(i,i+20);const x=new Set(await imTu('verknuepfen',{l:t.map(([p,s,k])=>[p.id,s,k.slice(1)])}));for(const[p,s,k]of t)if(x.has(p.id)){STAND[p.id]=[p.g,s,k.slice(1)];o.add(p)}}return o}
 async function verdAb(){if(verdL||!VERD.length)return;verdL=true;try{const l=VERD.map(([p,z])=>[p,z[13],z[0]]);VERD=[];const g=await gleiche(l);for(const[p,,k]of l)GEPR.add(p.id+k+p.g);if(g.size){listeAlt='';await neuLaden(true)}}catch(e){console.warn(e)}finally{verdL=false}}
 /* Liste vom Server holen, höchstens alle zehn Minuten */
-async function abgleich(zwang){if(!IM.da||!zwang&&Date.now()-abgl<6e5)return;abgl=Date.now();await wegAb();try{await hol('immich/abgleich',{method:'POST'});IM.weg='';alleNochmal();await neuLaden();tagAb(true);nachAbgl()}catch(e){IM.weg=e.message;console.warn(e);if(zwang)toast(e.message)}}
+async function abgleich(zwang){if(!IM.da||!zwang&&Date.now()-abgl<6e5)return;abgl=Date.now();await wegAb();await ersAb();try{await hol('immich/abgleich',{method:'POST'});IM.weg='';alleNochmal();await neuLaden();tagAb(true);nachAbgl()}catch(e){IM.weg=e.message;console.warn(e);if(zwang)toast(e.message)}}
 const imTu=(b,o)=>hol('immich/'+b,{method:'POST',body:JSON.stringify(o||{})});
 /* Neues erst zeigen, wenn nichts mehr darüber liegt */
 let veraltet=false;function nachziehen(){if(veraltet&&!B&&!ED&&!suchAuf&&!$('#st')&&!ZG&&!ZO&&!$('#blatt .sheet')&&document.activeElement?.id!=='albs')zeig(true)}
 async function neuLaden(zwang){const ortV=STAT.ort;if(!bereit)return;const alt=STAT.darf;let neu_;try{neu_=await laden()}catch(e){console.warn(e);return}if(neu_||alt!==STAT.darf||zwang)veraltet=true;nachziehen();if(ortV!==STAT.ort)metaHol();if($('#imz'))imZ();upHol();favAb();abgleich()}
 /* Alben, Favoriten, Stichworte und Bearbeitungswerte sichern */
-const werte=p=>{const o={};if(p.fav&&!p.srv)o.fav=true;if(p.hz)o.hz=1;if(p.bh)o.bh=1;if(p.tags.length)o.tags=p.tags;if(p.weg&&p.iw)o.iw=p.iw;for(const k of['f','von','bis','ed','orig','z','fs','ts','vb'])if(p[k])o[k]=p[k];return o};
+const werte=p=>{const o={};if(p.fav&&!p.srv)o.fav=true;if(p.hz)o.hz=1;if(p.bh)o.bh=1;if(p.tags.length)o.tags=p.tags;if(p.weg&&p.iw)o.iw=p.iw;if(!p.weg&&p.er)o.er=p.er;for(const k of['f','von','bis','ed','orig','z','fs','ts','vb'])if(p[k])o[k]=p[k];return o};
 let spT;function speichern(){clearTimeout(spT);spT=setTimeout(async()=>{if(!bereit)return;const m={...ZU.weg_};for(const p of[...P,...ALBX.values()]){if(String(p.id)[0]==='x')continue;const o=werte(p);if(Object.keys(o).length)m[p.id]=o}const t=JSON.stringify({v:1,alb:ALB,ein:EIN,m});if(t===gespeichert)return;try{await hol('zustand',{method:'POST',body:t});gespeichert=t;sichBald()}catch(e){toast('Deine Alben und Favoriten konnten nicht gespeichert werden')}},500)}
 
 /* ---- Hilfen ---- */
@@ -254,6 +256,8 @@ for(const[id,e]of[['#vk',false],['#ve',true]]){const k=$(id);if(k)k.onclick=x=>{
 const vidTu=(b,x)=>hol('video/'+b,{method:'POST',body:JSON.stringify(x)});
 /* Startet einen Auftrag und wartet auf sein Ergebnis. zeig bekommt den Fortschritt in Prozent, -1 solange er unbekannt ist. */
 async function vidAb(b,x,zeig){await vidTu(b,x);for(;;){await warte(400);const s=await hol('video/stand');if(s.fehler)throw Error(s.fehler);if('erg'in s)return s.erg;zeig?.(s.p)}}
+/* Auf dem Handy ersetzte Videos auch auf Immich ersetzen. Klappt es nicht, bleibt es gemerkt und wird bei jedem Abgleich nachgeholt. */
+let ersP=Promise.resolve();function ersAb(){return ersP=ersP.then(async()=>{let gut=true;for(const p of P.filter(p=>p.er&&!p.weg&&!p.srv)){const er=p.er;try{const x=await vidAb('hoch',{id:p.id});if('i'+x!==er)await imTu('ersetzt',{alt:er,neu:'i'+x});p.er=null;p.im='i'+x}catch(e){console.warn(e);if(/Fehler (400|404)/.test(e.message))/* Das alte Video gibt es auf Immich nicht mehr */p.er=null;else gut=false}speichern()}return gut})}
 let VL=false;async function vidGo(p,o,ersetze){if(VL){toast('Es wird schon ein Video gesichert');return}VL=true;const L=ladeAuf('Video wird gesichert'),da=()=>LA===L,im=p.srv,basis=p.name.replace(/\.[^.]+$/,''),name=ersetze?basis+'.mp4':basis+'_bearbeitet'+(im?'_'+Date.now().toString(36):'')+'.mp4';
 const zeig_=(q,t)=>{if(!da())return;const b=$('#lb');b.classList.toggle('lauf',q<0);b.firstChild.style.transform=q<0?'':`scaleX(${q/100})`;$('#lp').textContent=q<0?'':q+' %';$('#lt').textContent=q<0?t:'Lass die App solange offen'};L.a.signal.addEventListener('abort',()=>vidTu('abbruch',{}).catch(()=>{}));zeig_(-1,'Wird vorbereitet …');
 try{await vidAb('rechnen',{id:String(p.id),von:Math.round(o.von*1000),bis:Math.round(o.bis*1000),f:o.f?[o.f.b/100,o.f.c/100,o.f.s/100,o.f.w/100]:null,zeit:+p.d},q=>zeig_(q,im?'Original wird von Immich geladen …':'Wird vorbereitet …'));if(!da())return;
@@ -265,7 +269,7 @@ const n=eintrag([y.id,1,name,+p.d,p.w,p.h,Math.round(o.l*1000),y.gr,'Immich','vi
 ladeZu();let alt=null;if(ersetze){if(IM.da&&p.im&&(sicher(p)||(await gleiche([[p,p.imS,imK(p)]]).catch(()=>new Set)).has(p)))alt=imK(p);let ok=false;LOESCHT=true;try{ok=await tu('papierkorb',[p])}finally{LOESCHT=false;await vidTu('fertig',{id:y.id,ok})}if(!ok){toast('Das Original bleibt, nichts wurde gesichert');return}p.weg=true;if(IM.hochladen&&!p.im)NACH.add(p.id)}else await vidTu('fertig',{id:y.id,ok:true});
 listeAlt='';await laden();const n=PM.get(y.id);if(!n){toast('Video gesichert');return}vidNeu(p,n,ersetze);toast(ersetze?'Original ersetzt':'Als neues Video gesichert');
 /* Lag das Original auch auf Immich, kommt dort zuerst das neue Video hin. Erst dann geht das alte in den Papierkorb. */
-if(alt)try{const x=await vidAb('hoch',{id:n.id});await imTu('ersetzt',{alt,neu:'i'+x});await abgleich(true)}catch(e){toast('Auf Immich bleibt das alte Video vorerst. '+e.message)}
+if(alt){n.er=alt;n.im=n.imT=null;cAlle=null;ortNeu(n);speichern();if(await ersAb())await abgleich(true);else if(n.er)toast('Auf dem Handy ersetzt. Auf Immich folgt es, sobald es wieder erreichbar ist.')}
 }catch(e){if(da())ladeZu();if(e.message!=='abgebrochen')toast(e.message)}finally{VL=false}}
 /* Stichworte gehen immer mit, beim Ersetzen auch Herz und App-Alben. Das Original zeigt danach wieder die ganze Datei. */
 function vidNeu(p,n,ersetzt){n.tags=[...p.tags];n._t=null;if(ersetzt){n.fav=p.fav;for(const a of ALB)a.ids=a.ids.map(x=>x===p.id?n.id:x)}p.f=null;p.von=p.bis=undefined;cAlle=null;speichern();if(B&&!B.fremd){let v=[...B.v];const i=v.findIndex(x=>x.id===p.id);v.splice(i<0?0:i,ersetzt?1:0,n);betr(v,v.indexOf(n))}else if(!B)zeig(true)}
