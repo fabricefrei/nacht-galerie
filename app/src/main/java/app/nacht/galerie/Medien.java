@@ -385,9 +385,15 @@ final class Medien implements MiniServer.Quelle {
         v.put(MediaStore.MediaColumns.IS_PENDING, 1);
         Uri ziel = r.insert(video ? MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY) : MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), v);
         if (ziel == null) throw new IOException("Android hat keinen Speicherplatz bereitgestellt");
+        String id = q.getString("id").substring(1);
+        java.security.MessageDigest summe;
         try (OutputStream out = r.openOutputStream(ziel, "w")) {
             if (out == null) throw new IOException("Datei nicht beschreibbar");
-            o.immich().laden(q.getString("id").substring(1), out);
+            summe = java.security.MessageDigest.getInstance("SHA-1");
+            o.immich().laden(id, new java.security.DigestOutputStream(out, summe));
+        } catch (java.security.NoSuchAlgorithmException e) {
+            r.delete(ziel, null, null);
+            throw new IOException(e);
         } catch (IOException | RuntimeException e) {
             r.delete(ziel, null, null);
             throw e;
@@ -395,7 +401,12 @@ final class Medien implements MiniServer.Quelle {
         v.clear();
         v.put(MediaStore.MediaColumns.IS_PENDING, 0);
         r.update(ziel, v, null, null);
-        return ContentUris.parseId(ziel);
+        // Gleich merken, dass es dasselbe Bild ist. Sonst stünde es ohne Aufnahmedatum in der Datei doppelt in der Galerie.
+        long nr = ContentUris.parseId(ziel);
+        try (Cursor c = r.query(ziel, new String[]{MediaStore.MediaColumns.DATE_MODIFIED}, null, null, null)) {
+            if (c != null && c.moveToFirst()) o.merken(String.valueOf(nr), c.getLong(0), java.util.Base64.getEncoder().encodeToString(summe.digest()), id);
+        }
+        return nr;
     }
 
     /** Bearbeitete Fassung eines Serverbilds als neues Bild zu Immich. Eine frühere Fassung aus dieser App kommt dort in den Papierkorb. */

@@ -61,9 +61,11 @@ const L=JSON.parse(t),R=JSON.parse(sl),W=z=>{if(!bereit)return ZU[z[0]];const w=
 /* Gleiche Aufnahme auf Handy und Server nur einmal zeigen: über Prüfsumme, sonst über Name und Zeit */
 const S1=new Map,N=new Map;T1=new Map,TN=new Map,WI=new Set,WS=new Set(R.filter(z=>z[10]).map(z=>z[0]));for(const p of lok){p.im=p.imT=p.imW=null;const a=p.weg?T1:S1,b=p.weg?TN:N,s=STAND[p.id];if(p.weg&&p.iw){WI.add(p.iw);p.im=p.iw}if(s&&s[0]===p.g){a.set(s[1],p);a.set('i'+s[2],p)}b.set(p.name.toLowerCase()+'|'+Math.floor(p.d/1000),p)}
 for(const p of lok)if(!p.weg&&FRISCH.has(p.id)&&!WS.has('i'+FRISCH.get(p.id)))p.im=FRISCH.get(p.id);
+/* Von Immich geladen: Name und Grösse genügen, denn ohne Aufnahmedatum in der Datei nimmt Android die Zeit des Ladens */
+const VI=new Map(lok.filter(p=>p.ord==='Von Immich').map(p=>[p.name.toLowerCase()+'|'+p.gr+'|'+p.weg,p])),vonI=z=>VI.get(z[2].toLowerCase()+'|'+z[7]+'|'+!!z[10]);
 /* Liegt eine Aufnahme auf dem Handy und auf Immich im Papierkorb, steht sie auch dort nur einmal */
 const zuZ=(z,a,b)=>{const u=Math.floor(z[3]/1000),nm=z[2].toLowerCase()+'|';return a.get(z[0])||a.get(z[13])||b.get(nm+u)||b.get(nm+(u-1))||b.get(nm+(u+1))};
-const fern=[];for(const z of R){if(!z[10]&&(WS.has(z[0])||WI.has(z[0])))continue;const q=z[10]?zuZ(z,T1,TN):zuZ(z,S1,N);if(q&&z[10]){q.im=z[0];q.imW=1}else if(q){q.im=z[0];q.imT=1;/* Eine Liste von vor der letzten Übertragung kennt das neue Herz noch nicht */if(!(q.imZ>t0))q.imF=!!z[12];q.imM=z.slice(14)}else{const e=eintrag(z,W(z));e.imM=z.slice(14);fern.push(e)}}
+const fern=[];for(const z of R){if(!z[10]&&(WS.has(z[0])||WI.has(z[0])))continue;const q=(z[10]?zuZ(z,T1,TN):zuZ(z,S1,N))||vonI(z);if(q&&q.ord==='Von Immich')q.d=new Date(z[3]);if(q&&z[10]){q.im=z[0];q.imW=1}else if(q){q.im=z[0];q.imT=1;/* Eine Liste von vor der letzten Übertragung kennt das neue Herz noch nicht */if(!(q.imZ>t0))q.imF=!!z[12];q.imM=z.slice(14)}else{const e=eintrag(z,W(z));e.imM=z.slice(14);fern.push(e)}}
 P=lok.concat(fern);for(const[i,p]of PM)if(String(i)[0]==='x')P.push(p);PM=new Map(P.map(p=>[p.id,p]));cAlle=null;setIA(k.da?JSON.parse(al):{});immAn();metaAn();setTimeout(metaHol,bereit?0:700);rueck();return true}
 /* Liste vom Server holen, höchstens alle zehn Minuten */
 async function abgleich(zwang){if(!IM.da||!zwang&&Date.now()-abgl<6e5)return;abgl=Date.now();await wegAb();try{await hol('immich/abgleich',{method:'POST'});IM.weg='';alleNochmal();await neuLaden();tagAb(true)}catch(e){IM.weg=e.message;console.warn(e);if(zwang)toast(e.message)}}
