@@ -43,6 +43,9 @@ final class Medien implements MiniServer.Quelle {
         /** Datei, die eine andere App zum Öffnen übergeben hat. */
         Uri fremd(int nr);
 
+        /** Zeigt ein Foto mit HDR in voller Helligkeit, null nimmt es wieder weg. false, wenn das Foto kein HDR hat. */
+        boolean hell(ImageDecoder.Source quelle) throws IOException;
+
         String status();
     }
 
@@ -105,6 +108,18 @@ final class Medien implements MiniServer.Quelle {
                 return post ? MiniServer.Antwort.json(sichern(f, inhalt)) : null;
             case "video":
                 return video(t[1], post ? lesen(inhalt) : null);
+            case "summen":
+                return post ? MiniServer.Antwort.json(summen(lesen(inhalt))) : null;
+            case "kopieren": {
+                if (!post) return null;
+                android.content.ClipboardManager c = k.getSystemService(android.content.ClipboardManager.class);
+                c.setPrimaryClip(android.content.ClipData.newPlainText("Text", lesen(inhalt).getString("text")));
+                return MiniServer.Antwort.json("{\"ok\":true}");
+            }
+            case "hdr":
+                return post ? MiniServer.Antwort.json("{\"ok\":" + hdr(t.length > 1 ? t[1] : "", f) + "}") : null;
+            case "offline":
+                return MiniServer.Antwort.json(offline(post ? lesen(inhalt) : null));
             case "ordnen":
                 return ordnen(t[1], post ? lesen(inhalt) : null);
             case "tu":
@@ -124,17 +139,55 @@ final class Medien implements MiniServer.Quelle {
         }
     }
 
+    private boolean hdr(String id, Map<String, String> f) throws IOException {
+        if (id.isEmpty()) return fenster.hell(null);
+        if (!id.startsWith("i")) return fenster.hell(ImageDecoder.createSource(r, uri(id, f)));
+        // Nur das Original enthält HDR, nicht die Vorschau von Immich. Mobile Daten verbraucht die App dafür nicht.
+        android.net.ConnectivityManager c = k.getSystemService(android.net.ConnectivityManager.class);
+        if (c.isActiveNetworkMetered()) return false;
+        File tmp = File.createTempFile("hdr", null, k.getCacheDir());
+        try {
+            try (OutputStream o = new FileOutputStream(tmp)) {
+                new Konto(k).immich().laden(id.substring(1), o);
+            }
+            return fenster.hell(ImageDecoder.createSource(tmp));
+        } finally {
+            tmp.delete();
+        }
+    }
+
+    /** Prüfsummen von Dateien auf dem Handy: [[id, Video]] rein, [[id, Summe]] zurück. Unlesbare fehlen. */
+    private String summen(JSONObject q) throws JSONException {
+        JSONArray o = new JSONArray();
+        JSONArray l = q.getJSONArray("l");
+        for (int i = 0; i < l.length(); i++) {
+            JSONArray z = l.getJSONArray(i);
+            Uri u = uri(z.getString(0), java.util.Collections.singletonMap("vid", z.getString(1)));
+            try {
+                o.put(new JSONArray().put(z.getLong(0)).put(Immich.pruefsumme(() -> r.openInputStream(u))));
+            } catch (IOException | RuntimeException e) {
+                android.util.Log.w("NachtGalerie", "summen", e);
+            }
+        }
+        return o.toString();
+    }
+
+    private String offline(JSONObject q) throws IOException, JSONException {
+        if (q != null) Offline.setzen(k, q.getString("id"), q.getBoolean("an"));
+        return Offline.stand(k);
+    }
+
     private Uri uri(String id, Map<String, String> f) {
         if (id.startsWith("x")) return fenster.fremd(Integer.parseInt(id.substring(1)));
         return ContentUris.withAppendedId("1".equals(f.get("vid")) ? VIDEOS : BILDER, Long.parseLong(id));
     }
 
-    /** Je Eintrag: id, Video, Name, Zeit, Breite, Höhe, Dauer, Grösse, Ordner, Typ, im Papierkorb, geändert */
+    /** Je Eintrag: id, Video, Name, Zeit, Breite, Höhe, Dauer, Grösse, Ordner, Typ, im Papierkorb, geändert, hinzugefügt */
     private String liste() {
         String[] s = {MediaStore.Files.FileColumns._ID, MediaStore.Files.FileColumns.MEDIA_TYPE, MediaStore.MediaColumns.DISPLAY_NAME,
                 MediaStore.MediaColumns.DATE_TAKEN, MediaStore.MediaColumns.DATE_MODIFIED, MediaStore.MediaColumns.WIDTH, MediaStore.MediaColumns.HEIGHT,
                 MediaStore.MediaColumns.DURATION, MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.BUCKET_DISPLAY_NAME,
-                MediaStore.MediaColumns.MIME_TYPE, MediaStore.MediaColumns.IS_TRASHED};
+                MediaStore.MediaColumns.MIME_TYPE, MediaStore.MediaColumns.IS_TRASHED, MediaStore.MediaColumns.DATE_ADDED};
         Bundle b = new Bundle();
         b.putString(ContentResolver.QUERY_ARG_SQL_SELECTION, MediaStore.Files.FileColumns.MEDIA_TYPE + " IN ("
                 + MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE + "," + MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO + ")");
@@ -148,7 +201,7 @@ final class Medien implements MiniServer.Quelle {
                 o.append('[').append(c.getLong(0)).append(',').append(c.getInt(1) == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO ? 1 : 0)
                         .append(',').append(quote(c.getString(2))).append(',').append(zeit).append(',').append(c.getInt(5)).append(',').append(c.getInt(6))
                         .append(',').append(c.getLong(7)).append(',').append(c.getLong(8)).append(',').append(quote(c.getString(9)))
-                        .append(',').append(quote(c.getString(10))).append(',').append(c.getInt(11)).append(',').append(geaendert).append(']');
+                        .append(',').append(quote(c.getString(10))).append(',').append(c.getInt(11)).append(',').append(geaendert).append(',').append(c.getLong(12)).append(']');
             }
         }
         return o.append(']').toString();
@@ -211,7 +264,10 @@ final class Medien implements MiniServer.Quelle {
         String stand = f.getOrDefault("g", "0");
         if (art.equals("thumb")) return MiniServer.Antwort.bytes("image/webp", im.vorschau(id, "thumbnail", stand)).merken();
         if (art.equals("gross")) return MiniServer.Antwort.bytes("image/jpeg", im.vorschau(id, "preview", stand)).merken();
-        if (art.equals("datei")) return im.datei(id, video, f.get("~range"));
+        if (art.equals("datei")) {
+            File fest = video ? im.festDatei(id, "video", Long.parseLong(stand)) : null;
+            return fest != null ? new MiniServer.Antwort(200, "video/mp4", new FileInputStream(fest), fest.length()) : im.datei(id, video, f.get("~range"));
+        }
         // HEIC und Ähnliches: Original laden und von Android umwandeln lassen
         File tmp = File.createTempFile("server", null, k.getCacheDir());
         try {
@@ -574,6 +630,12 @@ final class Medien implements MiniServer.Quelle {
             if (was.equals("alben")) return MiniServer.Antwort.json(gemerkt(o.alben(), "{}"));
             if (was.equals("album")) return MiniServer.Antwort.json(gemerkt(o.album(f.get("id")), ""));
             if (was.equals("leute")) return MiniServer.Antwort.json(o.immich().leute());
+            if (was.equals("koennen")) return MiniServer.Antwort.json(o.immich().koennen());
+            if (was.equals("aehnlich")) return MiniServer.Antwort.json(o.immich().aehnlich(f.get("id").substring(1)));
+            if (was.equals("text")) return MiniServer.Antwort.json(o.immich().text(f.get("id").substring(1)));
+            if (was.equals("doppelt")) return MiniServer.Antwort.json(o.immich().doppelte());
+            if (was.equals("aktiv")) return MiniServer.Antwort.json(o.immich().aktivitaet(f.get("album"), f.get("bild") == null ? null : f.get("bild").substring(1)));
+            if (was.equals("stapel")) return MiniServer.Antwort.json(gemerkt(o.stapel(), "[]"));
             if (was.equals("suche")) return MiniServer.Antwort.json(o.immich().suche(f.get("q")));
             return null;
         }
@@ -613,6 +675,7 @@ final class Medien implements MiniServer.Quelle {
                 o.listeSchreiben(im.liste(), seit);
                 im.aufraeumen(400_000_000L);
                 alben(o, im);
+                Offline.nachziehen(k);
                 break;
             }
             case "alben": {
@@ -620,6 +683,22 @@ final class Medien implements MiniServer.Quelle {
                 JSONObject erg = q.has("tu") ? im.albumTu(q) : null;
                 if (q.optString("tu").equals("weg")) o.album(q.getString("id")).delete();
                 return MiniServer.Antwort.json(alben(o, im).put("erg", erg).toString());
+            }
+            case "doppeltNein":
+                o.immich().nichtDoppelt(q.getString("id"));
+                break;
+            case "uebertragen":
+                o.immich().uebertragen(q.getString("alt").substring(1), q.getString("neu").substring(1), false);
+                break;
+            case "aktiv":
+                o.immich().aktivTu(q);
+                break;
+            case "stapel": {
+                Immich im = o.immich();
+                if (q.has("tu")) im.stapelTu(q);
+                String s = im.stapel();
+                Konto.schreiben(o.stapel(), s);
+                return MiniServer.Antwort.json(s);
             }
             case "personen": {
                 String s = o.immich().personen();
@@ -646,7 +725,7 @@ final class Medien implements MiniServer.Quelle {
             case "ersetzt": {
                 // Album, Herz und Freigaben gehen auf die neue Fassung über, erst dann kommt die alte in den Papierkorb
                 String alt = q.getString("alt").substring(1);
-                o.immich().uebertragen(alt, q.getString("neu").substring(1));
+                o.immich().uebertragen(alt, q.getString("neu").substring(1), true);
                 o.immich().papierkorb(java.util.Collections.singletonList(alt));
                 o.weg(java.util.Collections.singletonList(alt), 1);
                 break;
@@ -748,7 +827,7 @@ final class Medien implements MiniServer.Quelle {
                 kopiere(inhalt, o);
             }
             if (tmp.length() == 0) throw new IOException("Leeres Bild");
-            exif(tmp, serverDaten(im, f.get("orig")), zeit);
+            exif(tmp, serverDaten(im, f.get("orig")), zeit, f.get("ort"));
             Immich.Oeffner auf = () -> new FileInputStream(tmp);
             String id = im.hochladen(f.get("name"), "image/jpeg", tmp.length(), zeit, System.currentTimeMillis(), Immich.pruefsumme(auf), auf);
             String alt = f.get("ersetze");
@@ -789,6 +868,7 @@ final class Medien implements MiniServer.Quelle {
      */
     private String sichern(Map<String, String> f, InputStream inhalt) throws IOException, JSONException {
         long zeit = Long.parseLong(f.get("zeit"));
+        boolean gif = String.valueOf(f.get("name")).endsWith(".gif");
         Uri ziel = null;
         boolean neu = true;
         if (f.get("ersetze") != null) {
@@ -803,7 +883,7 @@ final class Medien implements MiniServer.Quelle {
         if (neu) {
             ContentValues v = new ContentValues();
             v.put(MediaStore.MediaColumns.DISPLAY_NAME, f.get("name"));
-            v.put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg");
+            v.put(MediaStore.MediaColumns.MIME_TYPE, gif ? "image/gif" : "image/jpeg");
             v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Nacht Galerie");
             v.put(MediaStore.MediaColumns.IS_PENDING, 1);
             ziel = r.insert(MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), v);
@@ -816,7 +896,7 @@ final class Medien implements MiniServer.Quelle {
                 kopiere(inhalt, o);
             }
             if (tmp.length() == 0) throw new IOException("Leeres Bild");
-            exif(tmp, handyDaten(f.get("orig")), zeit);
+            if (!gif) exif(tmp, handyDaten(f.get("orig")), zeit, f.get("ort"));
             try (InputStream in = new FileInputStream(tmp); OutputStream o = r.openOutputStream(ziel, "wt")) {
                 if (o == null) throw new IOException("Datei nicht beschreibbar");
                 kopiere(in, o);
@@ -863,7 +943,14 @@ final class Medien implements MiniServer.Quelle {
         }
     }
 
-    private static void exif(File ziel, ExifInterface a, long zeit) {
+    /** 47.37 als Grad, Minuten und Sekunden, wie es in den Kameradaten steht */
+    static String grad(double w) {
+        w = Math.abs(w);
+        long s = Math.round(w * 360000);
+        return s / 360000 + "/1," + s / 6000 % 60 + "/1," + s % 6000 + "/100";
+    }
+
+    private static void exif(File ziel, ExifInterface a, long zeit, String ort) {
         try {
             ExifInterface n = new ExifInterface(ziel.getAbsolutePath());
             if (a != null) {
@@ -871,6 +958,14 @@ final class Medien implements MiniServer.Quelle {
                         ExifInterface.TAG_EXPOSURE_TIME, ExifInterface.TAG_FOCAL_LENGTH, ExifInterface.TAG_GPS_LATITUDE, ExifInterface.TAG_GPS_LATITUDE_REF,
                         ExifInterface.TAG_GPS_LONGITUDE, ExifInterface.TAG_GPS_LONGITUDE_REF};
                 for (String x : tags) if (a.getAttribute(x) != null) n.setAttribute(x, a.getAttribute(x));
+            }
+            if (ort != null) {
+                double breite = Double.parseDouble(ort.split(",")[0]);
+                double laenge = Double.parseDouble(ort.split(",")[1]);
+                n.setAttribute(ExifInterface.TAG_GPS_LATITUDE, grad(breite));
+                n.setAttribute(ExifInterface.TAG_GPS_LATITUDE_REF, breite < 0 ? "S" : "N");
+                n.setAttribute(ExifInterface.TAG_GPS_LONGITUDE, grad(laenge));
+                n.setAttribute(ExifInterface.TAG_GPS_LONGITUDE_REF, laenge < 0 ? "W" : "E");
             }
             String[] d = datum(a == null ? null : a.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL), a == null ? null : a.getAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL), zeit);
             n.setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL, d[0]);

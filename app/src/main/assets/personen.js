@@ -8,5 +8,5 @@ function persReihe(){if(!IM.da||S.pick)return'';if(PERF)return`<h2 class="tag">P
 const persL=id=>(PINH.get(id)||[]).map(albP).filter(p=>!p.weg).sort(nachZeit);
 async function persBilder(id){const da=()=>S.alb==='p:'+id&&S.tab==='album';try{const v=ALBX.size,l=await imTu('person',{id}),alt=PINH.get(id);if(alt&&JSON.stringify(alt)===JSON.stringify(l))return;PINH.set(id,l);l.forEach(albP);if(ALBX.size!==v)metaAn();if(da()){veraltet=true;nachziehen()}}catch(e){if(da()){if(!PINH.has(id)){PINH.set(id,[]);veraltet=true;nachziehen()}toast(e.message)}}}
 function persV(){const id=persId(),kopf=(t,k='')=>`<header class="kopf">${knopf('albzu','zur','Zurück')}<h1 style="flex:1;font-size:26px">${esc(t)}</h1><div>${k}</div></header>`;if(!id){liste=[];return kopf('Personen')+`<div class="alb pers">${PERS.map(kachelP).join('')}</div>`}
-liste=persL(id);return kopf(PERS.find(x=>x[0]===id)?.[1]||'Ohne Namen',liste.length?waehl():'')+(liste.length?gitter(liste,sp()):`<p class="leer">${PINH.has(id)?'Hier sind keine Bilder.':'Bilder werden geladen …'}</p>`)}
+liste=persL(id);return kopf(PERS.find(x=>x[0]===id)?.[1]||'Ohne Namen',kopfK(true))+(liste.length?gitter(liste,sp()):`<p class="leer">${PINH.has(id)?'Hier sind keine Bilder.':'Bilder werden geladen …'}</p>`)}
 const persTreffer=q=>IM.da?PERS.filter(x=>x[1]&&passtAlb(q,x[1])).map(kachelP):[];

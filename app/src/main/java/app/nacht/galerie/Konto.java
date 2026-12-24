@@ -34,7 +34,9 @@ final class Konto {
     }
 
     Immich neu(String adresse, String schluessel) {
-        return new Immich(adresse, schluessel, new File(k.getCacheDir(), "immich"));
+        Immich im = new Immich(adresse, schluessel, new File(k.getCacheDir(), "immich"));
+        im.fest = Offline.ordner(k);
+        return im;
     }
 
     File liste() {
@@ -100,6 +102,10 @@ final class Konto {
         return new File(k.getFilesDir(), "immich-alben.json");
     }
 
+    File stapel() {
+        return new File(k.getFilesDir(), "immich-stapel.json");
+    }
+
     File personen() {
         return new File(k.getFilesDir(), "immich-personen.json");
     }
@@ -157,6 +163,8 @@ final class Konto {
             File[] a = k.getFilesDir().listFiles((d, n) -> n.startsWith("immich-alb"));
             if (a != null) for (File f : a) f.delete();
             personen().delete();
+            stapel().delete();
+            Offline.vergessen(k);
             new File(k.getFilesDir(), "immich-stand.json").delete();
             File[] l = new File(k.getCacheDir(), "immich").listFiles();
             if (l != null) for (File f : l) f.delete();

@@ -45,6 +45,7 @@ public class MainActivity extends Activity implements Medien.Fenster {
     private volatile CompletableFuture<Uri> dateiOffen;
     private MiniServer server;
     private WebView web;
+    private android.widget.ImageView hell;
     private String raender = "";
     private boolean gefragt;
     private final List<Uri> fremde = new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -100,6 +101,11 @@ public class MainActivity extends Activity implements Medien.Fenster {
         });
         FrameLayout rahmen = new FrameLayout(this);
         rahmen.setBackgroundColor(Color.BLACK);
+        // Fotos mit HDR liegen hinter der durchsichtigen Seite, die Knöpfe bleiben darüber
+        hell = new android.widget.ImageView(this);
+        hell.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        hell.setVisibility(View.GONE);
+        rahmen.addView(hell, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         rahmen.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         rahmen.setOnApplyWindowInsetsListener((v, i) -> {
             Insets r = i.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
@@ -189,10 +195,44 @@ public class MainActivity extends Activity implements Medien.Fenster {
         haupt.post(melden);
     }
 
+    /** Zeigt ein Foto in voller Helligkeit, wenn Handy und Datei das hergeben. null nimmt es wieder weg. */
+    @Override
+    public boolean hell(android.graphics.ImageDecoder.Source quelle) throws IOException {
+        if (Build.VERSION.SDK_INT < 34) return false;
+        if (quelle == null) {
+            runOnUiThread(() -> {
+                web.setBackgroundColor(Color.BLACK);
+                hell.setVisibility(View.GONE);
+                hell.setImageDrawable(null);
+                getWindow().setColorMode(android.content.pm.ActivityInfo.COLOR_MODE_DEFAULT);
+            });
+            return true;
+        }
+        android.graphics.Bitmap b = android.graphics.ImageDecoder.decodeBitmap(quelle, (d, info, q) -> {
+            float m = Math.min(1f, 3000f / Math.max(info.getSize().getWidth(), info.getSize().getHeight()));
+            if (m < 1f) d.setTargetSize(Math.max(1, Math.round(info.getSize().getWidth() * m)), Math.max(1, Math.round(info.getSize().getHeight() * m)));
+        });
+        if (!b.hasGainmap()) return false;
+        CompletableFuture<Boolean> f = new CompletableFuture<>();
+        runOnUiThread(() -> {
+            getWindow().setColorMode(android.content.pm.ActivityInfo.COLOR_MODE_HDR);
+            hell.setImageBitmap(b);
+            hell.setVisibility(View.VISIBLE);
+            web.setBackgroundColor(Color.TRANSPARENT);
+            hell.post(() -> f.complete(true));
+        });
+        try {
+            return f.get(2, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     @Override
     public String status() {
+        boolean hdr = Build.VERSION.SDK_INT >= 34 && getDisplay() != null && getDisplay().isHdr();
         boolean ohne = Build.VERSION.SDK_INT >= 31 && MediaStore.canManageMedia(this);
-        return "{\"darf\":" + darfLesen() + ",\"alles\":" + darfAlles() + ",\"ohneNachfrage\":" + ohne + ",\"kannOhne\":" + (Build.VERSION.SDK_INT >= 31) + ",\"ort\":" + hat(Manifest.permission.ACCESS_MEDIA_LOCATION) + "}";
+        return "{\"darf\":" + darfLesen() + ",\"alles\":" + darfAlles() + ",\"ohneNachfrage\":" + ohne + ",\"kannOhne\":" + (Build.VERSION.SDK_INT >= 31) + ",\"ort\":" + hat(Manifest.permission.ACCESS_MEDIA_LOCATION) + ",\"hdr\":" + hdr + "}";
     }
 
     /** Läuft auf einem Faden des Servers, nie auf dem Hauptfaden. */
@@ -217,6 +257,14 @@ public class MainActivity extends Activity implements Medien.Fenster {
                         setResult(RESULT_OK, i);
                     }
                     finish();
+                });
+                return true;
+            case "wach":
+            case "schlaf":
+                // Während einer Diashow soll der Bildschirm anbleiben
+                runOnUiThread(() -> {
+                    if (befehl.equals("wach")) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                    else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 });
                 return true;
             case "standard":

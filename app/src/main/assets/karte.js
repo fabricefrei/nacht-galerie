@@ -18,8 +18,8 @@ const ENDE=p=>{const e=(/\.([a-z0-9]{2,5})$/i.exec(p.name)||[])[1]?.toLowerCase(
 const FELDER=[['lage','Speicherort',p=>[ORT[ortA(p)][1]],()=>IM.da],['end','Dateiendung',p=>[ENDE(p)]],['kam','Kamera',p=>[p.kam]],['obj','Objektiv',p=>[p.obj]],['stadt','Ort',p=>[p.stadt]],['jahr','Jahr',p=>[String(p.d.getFullYear())]],['mehr','Ausserdem',p=>[hatOrt(p)?'Mit Aufnahmeort':'Ohne Aufnahmeort',p.fav?'Favorit':'',p.ed?'Bearbeitet':'',p.tags.length?'Mit Stichwort':'']]];
 const filN=()=>FELDER.reduce((n,f)=>n+(S.fi[f[0]]?.length||0),0)+(S.fi.von?1:0)+(S.fi.bis?1:0);
 const tagZ=(s,ende)=>{const[a,b,c]=s.split('-').map(Number);return+new Date(a,b-1,c+(ende?1:0))};
-function passt(p,ohne){const f=S.fi;if(f.von&&p.d<tagZ(f.von))return false;if(f.bis&&p.d>=tagZ(f.bis,true))return false;for(const[k,,w]of FELDER)if(k!==ohne&&f[k]?.length&&!w(p).some(x=>f[k].includes(x)))return false;return true}
-const typOk=p=>S.typ==='alles'||(S.typ==='foto'?!p.vid:S.typ==='video'?p.vid:S.typ==='raw'?p.raw:p.fav);
+function passt(p,ohne,f=S.fi){if(f.von&&p.d<tagZ(f.von))return false;if(f.bis&&p.d>=tagZ(f.bis,true))return false;for(const[k,,w]of FELDER)if(k!==ohne&&f[k]?.length&&!w(p).some(x=>f[k].includes(x)))return false;return true}
+const typOk=(p,t=S.typ)=>t==='alles'||(t==='foto'?!p.vid:t==='video'?p.vid:t==='raw'?p.raw:p.fav);
 const filMenge=()=>finde(S.q,true);
 /* Kleine Knöpfe mit den gesetzten Filtern, antippen entfernt sie */
 const filChips=()=>[...FELDER.flatMap(([k])=>(S.fi[k]||[]).map(v=>[k,v,k==='end'?'.'+v:v])),...(S.fi.von?[['von','','ab '+dat(S.fi.von)]]:[]),...(S.fi.bis?[['bis','','bis '+dat(S.fi.bis)]]:[])].map(([k,v,n])=>`<button class="fs" data-a="filweg" data-k="${k}" data-v="${esc(v)}" aria-label="Filter ${esc(n)} entfernen">${esc(n)}${ic('x',13)}</button>`).join('');
@@ -30,9 +30,9 @@ function filterB(){filAuf={};blatt('<h2>Filter</h2><div class="fil"></div><div c
 function filMal(){const b=$('.fil');if(!b)return;const alle_=filMenge();let h='';for(const[k,n,w,wenn]of FELDER){if(wenn&&!wenn())continue;const z=new Map;for(const p of alle_)if(passt(p,k))for(const v of w(p))if(v)z.set(v,(z.get(v)||0)+1);for(const v of S.fi[k]||[])if(!z.has(v))z.set(v,0);if(!z.size)continue;let l=[...z].sort(k==='jahr'?(x,y)=>y[0]-x[0]:(x,y)=>y[1]-x[1]);const viel=l.length>10&&!filAuf[k];if(viel)l=l.filter(([v],i)=>i<8||S.fi[k]?.includes(v));
 h+=`<h3>${n}</h3><div class="chips">${l.map(([v,c])=>`<button data-a="filan" data-k="${k}" data-v="${esc(v)}" class="${S.fi[k]?.includes(v)?'an':''}" aria-pressed="${!!S.fi[k]?.includes(v)}">${esc(k==='end'?'.'+v:v)}<small>${c}</small></button>`).join('')}${viel?`<button data-a="filalle" data-k="${k}">Alle ${z.size}</button>`:''}</div>`;
 if(k==='jahr')h+=`<h3>Zeitraum</h3><div class="in zr"><label>Von<input type="date" data-z="von" value="${S.fi.von||''}"></label><label>Bis<input type="date" data-z="bis" value="${S.fi.bis||''}"></label></div>`}
-if(metaS.laeuft&&metaS.gesamt)h+=`<p class="in" style="padding-top:12px">Kameras und Orte werden noch eingelesen, ${metaS.nr} von ${metaS.gesamt}.</p>`;b.innerHTML=h;const n=alle_.filter(p=>passt(p)).length;$('#filz').textContent=n?mz(n,'Bild','Bilder')+' zeigen':'Keine Treffer'}
+if(metaS.laeuft&&metaS.gesamt)h+=`<p class="in" style="padding-top:12px">Kameras und Orte werden noch eingelesen, ${metaS.nr} von ${metaS.gesamt}.</p>`;b.innerHTML=h;const n=alle_.filter(p=>passt(p)).length;$('#filz').textContent=REGB?regText(n):n?mz(n,'Bild','Bilder')+' zeigen':'Keine Treffer'}
 document.addEventListener('change',e=>{const k=e.target.dataset?.z;if(k){S.fi[k]=e.target.value;filMal();filNach()}});
-function filNach(){if(suchAuf)erg();if(KA.an)karFrisch()}
+function filNach(){if(REGB)return;if(suchAuf)erg();if(KA.an)karFrisch()}
 
 /* ---- Karte: Bilder von OpenStreetMap, geladen über die App ---- */
 const kX=l=>(l+180)/360,kY=l=>{const s=Math.sin(Math.max(-85,Math.min(85,l))*Math.PI/180);return.5-Math.log((1+s)/(1-s))/(4*Math.PI)};
