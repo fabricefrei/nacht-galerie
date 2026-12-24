@@ -41,6 +41,39 @@ final class Konto {
         return new File(k.getFilesDir(), "immich-liste.json");
     }
 
+    /** Zuletzt an Immich übertragene Herzen: Kennung -> [Zeitpunkt, gesetzt] */
+    private static final java.util.Map<String, Object[]> HERZEN = new java.util.HashMap<>();
+
+    /** Übertragene Herzen auch in der gemerkten Liste nachführen, sonst sähe der alte Stand wie eine Änderung auf Immich aus. */
+    void herzen(JSONArray ids, boolean an) throws IOException, JSONException {
+        synchronized (SPERRE) {
+            long jetzt = System.nanoTime();
+            for (int i = 0; i < ids.length(); i++) HERZEN.put(ids.getString(i), new Object[]{jetzt, an});
+            if (!liste().exists()) return;
+            try (InputStream in = new FileInputStream(liste())) {
+                schreiben(liste(), nachgefuehrt(Immich.text(in), jetzt));
+            }
+        }
+    }
+
+    /** Neue Liste vom Server. Was seit dem Beginn der Abfrage übertragen wurde, fehlt darin vielleicht noch. */
+    void listeSchreiben(String text, long seit) throws IOException, JSONException {
+        synchronized (SPERRE) {
+            schreiben(liste(), nachgefuehrt(text, seit));
+        }
+    }
+
+    private static String nachgefuehrt(String text, long seit) throws JSONException {
+        if (HERZEN.values().stream().noneMatch(h -> (long) h[0] - seit >= 0)) return text;
+        JSONArray l = new JSONArray(text);
+        for (int i = 0; i < l.length(); i++) {
+            JSONArray z = l.getJSONArray(i);
+            Object[] h = HERZEN.get(z.getString(0));
+            if (h != null && (long) h[0] - seit >= 0) z.put(12, (boolean) h[1] ? 1 : 0);
+        }
+        return l.toString();
+    }
+
     File alben() {
         return new File(k.getFilesDir(), "immich-alben.json");
     }
@@ -79,6 +112,16 @@ final class Konto {
             s.put(id, new JSONArray().put(geaendert).put(summe).put(immich));
             schreiben(new File(k.getFilesDir(), "immich-stand.json"), s.toString());
         }
+    }
+
+    /** Angefangene, noch nicht hochgeladene Dateien. Sie kommen beim nächsten Mal zuletzt, damit eine schwierige nicht alle anderen aufhält. */
+    java.util.Set<String> hinten() {
+        return new java.util.HashSet<>(p.getStringSet("hinten", java.util.Collections.emptySet()));
+    }
+
+    void hinten(String id, boolean an) {
+        java.util.Set<String> s = hinten();
+        if (an ? s.add(id) : s.remove(id)) p.edit().putStringSet("hinten", s).apply();
     }
 
     void vergessen() {

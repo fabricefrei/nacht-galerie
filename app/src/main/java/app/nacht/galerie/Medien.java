@@ -37,6 +37,9 @@ final class Medien implements MiniServer.Quelle {
     interface Fenster {
         boolean anfrage(String befehl, List<Uri> uris) throws Exception;
 
+        /** Lässt eine Datei zum Speichern oder Öffnen auswählen. null, wenn abgebrochen wurde. */
+        Uri datei(boolean speichern, String name) throws Exception;
+
         /** Datei, die eine andere App zum Öffnen übergeben hat. */
         Uri fremd(int nr);
 
@@ -78,6 +81,8 @@ final class Medien implements MiniServer.Quelle {
                 return post ? wandeln(inhalt) : null;
             case "zustand":
                 return post ? zustandSchreiben(inhalt) : zustandLesen();
+            case "sicherung":
+                return sicherung(t[1], inhalt, post);
             case "thumb":
                 if ("1".equals(f.get("raw"))) {
                     try {
@@ -291,7 +296,8 @@ final class Medien implements MiniServer.Quelle {
                 break;
             case "abgleich": {
                 Immich im = o.immich();
-                Konto.schreiben(o.liste(), im.liste());
+                long seit = System.nanoTime();
+                o.listeSchreiben(im.liste(), seit);
                 im.aufraeumen(400_000_000L);
                 alben(o, im);
                 break;
@@ -317,7 +323,14 @@ final class Medien implements MiniServer.Quelle {
                 break;
             case "favorit":
                 o.immich().favorit(kennungen(q), q.getBoolean("an"));
+                o.herzen(q.getJSONArray("ids"), q.getBoolean("an"));
                 break;
+            case "stichworte":
+                return MiniServer.Antwort.json(o.immich().tags());
+            case "stichwortVon":
+                return MiniServer.Antwort.json(o.immich().tagsVon(kennungen(q)));
+            case "stichwortTu":
+                return MiniServer.Antwort.json(o.immich().tagTu(q.getString("tag"), kennungen(q), q.getBoolean("an")));
             case "laden":
                 return MiniServer.Antwort.json(new JSONObject().put("id", aufsHandy(o, q)).toString());
             default:
@@ -534,6 +547,24 @@ final class Medien implements MiniServer.Quelle {
         new JSONObject(s);
         Konto.schreiben(zustandDatei(), s);
         return MiniServer.Antwort.json("{\"ok\":true}");
+    }
+
+    private MiniServer.Antwort sicherung(String was, InputStream inhalt, boolean post) throws Exception {
+        if (!post) return was.equals("stand") ? MiniServer.Antwort.json(Sicherung.stand(k)) : null;
+        if (was.equals("laden")) {
+            Uri u = fenster.datei(false, null);
+            return MiniServer.Antwort.json(u == null ? "null" : Sicherung.lesen(r, u));
+        }
+        String s = text(inhalt);
+        new JSONObject(s);
+        if (was.equals("auto")) {
+            Sicherung.automatisch(k, s);
+            return MiniServer.Antwort.json("{\"ok\":true}");
+        }
+        if (!was.equals("speichern")) return null;
+        Uri u = fenster.datei(true, Sicherung.name());
+        if (u != null) Sicherung.schreiben(r, u, s);
+        return MiniServer.Antwort.json("{\"ok\":" + (u != null) + "}");
     }
 
     private static void kopiere(InputStream in, OutputStream out) throws IOException {

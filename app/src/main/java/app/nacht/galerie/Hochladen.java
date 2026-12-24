@@ -177,7 +177,7 @@ public final class Hochladen extends JobService {
             boolean nochmal = false;
             try {
                 synchronized (EINER) {
-                    laufen();
+                    nochmal = laufen() && p.getJobId() != REGEL;
                 }
             } catch (IOException | JSONException | RuntimeException e) {
                 new Konto(this).p.edit().putString("fehler", String.valueOf(e.getMessage())).apply();
@@ -198,9 +198,10 @@ public final class Hochladen extends JobService {
         return p.getJobId() != NEU;
     }
 
-    private void laufen() throws IOException, JSONException {
+    /** Gibt true zurück, wenn wegen der Verbindung etwas liegen blieb und bald ein neuer Versuch nötig ist. */
+    private boolean laufen() throws IOException, JSONException {
         Konto k = new Konto(this);
-        if (!k.da() || !k.p.getBoolean("hochladen", false)) return;
+        if (!k.da() || !k.p.getBoolean("hochladen", false)) return false;
         // Ohne dieses Recht entfernt Android den Aufnahmeort. Die Datei wäre dann verändert und doppelt auf dem Server.
         if (checkSelfPermission(Manifest.permission.ACCESS_MEDIA_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             throw new IOException("Zum Hochladen fehlt das Recht, den Aufnahmeort zu lesen");
@@ -210,7 +211,11 @@ public final class Hochladen extends JobService {
         int fertig = 0;
         int probleme = 0;
         String letzter = null;
+        boolean nochmal = false;
+        boolean weg = false;
         List<Aufnahme> liste = offene(this, k);
+        java.util.Set<String> hinten = k.hinten();
+        liste.sort(java.util.Comparator.comparing(a -> hinten.contains(String.valueOf(a.id))));
         Lauf l = new Lauf();
         for (Aufnahme a : liste) l.summe += a.groesse;
         l.gesamt = liste.size();
@@ -234,10 +239,12 @@ public final class Hochladen extends JobService {
                     if (n <= 0) continue;
                     l.groesse = n;
                     String summe = Immich.pruefsumme(() -> oeffne(r, u));
-                    if (stopp) return;
+                    if (stopp) break;
                     l.pruef = false;
+                    k.hinten(String.valueOf(a.id), true);
                     String id = im.hochladen(a.name, a.typ, n, a.aufgenommen, a.geaendert * 1000, summe, () -> new Zaehler(oeffne(r, u), l));
                     k.merken(String.valueOf(a.id), a.geaendert, summe, id);
+                    k.hinten(String.valueOf(a.id), false);
                     synchronized (FERTIG) {
                         FERTIG.put(new JSONArray().put(a.id).put(id));
                     }
@@ -249,6 +256,16 @@ public final class Hochladen extends JobService {
                 } catch (java.io.FileNotFoundException | SecurityException e) {
                     probleme++;
                     letzter = "Eine Datei war nicht lesbar";
+                } catch (IOException e) {
+                    if (stopp) break;
+                    nochmal = true;
+                    // Bricht nur diese eine Datei ab, geht es mit der nächsten weiter. Ohne Server hätte das keinen Sinn.
+                    if (!im.erreichbar()) {
+                        weg = true;
+                        break;
+                    }
+                    probleme++;
+                    letzter = "Die Verbindung brach ab, ein neuer Versuch folgt von selbst.";
                 } finally {
                     l.summeVorher += a.groesse;
                     l.gelesen = 0;
@@ -256,12 +273,15 @@ public final class Hochladen extends JobService {
             }
         } finally {
             lauf = null;
+            if (fertig > 0) k.p.edit().putInt("anzahl", k.p.getInt("anzahl", 0) + fertig).apply();
         }
-        android.content.SharedPreferences.Editor e = k.p.edit().putLong("zuletzt", System.currentTimeMillis());
-        if (probleme > 0) e.putString("fehler", probleme + " Dateien wurden nicht hochgeladen. " + letzter);
+        android.content.SharedPreferences.Editor e = k.p.edit();
+        if (!weg || fertig > 0) e.putLong("zuletzt", System.currentTimeMillis());
+        if (weg) e.putString("fehler", "Immich ist nicht erreichbar. Der Rest folgt von selbst, sobald die Verbindung wieder steht.");
+        else if (probleme > 0) e.putString("fehler", (probleme == 1 ? "Eine Datei wurde" : probleme + " Dateien wurden") + " nicht hochgeladen. " + letzter);
         else e.remove("fehler");
-        if (fertig > 0) e.putInt("anzahl", k.p.getInt("anzahl", 0) + fertig);
         e.apply();
+        return nochmal;
     }
 
     private static InputStream oeffne(ContentResolver r, Uri u) throws IOException {

@@ -10,6 +10,11 @@ Wir arbeiten zu zweit an der App. Hier steht, wer wann was gemacht hat, das Neue
 
 | Datum | Wer | Was |
 |---|---|---|
+| 23.12.2026 | Dirk | Skriptfehler behoben, der beim Start manchmal im Protokoll stand, weil die Bildschirmränder vor der Seite bereit waren |
+| 23.12.2026 | Dirk | Stichworte werden mit den Tags von Immich in beide Richtungen abgeglichen, der API-Schlüssel braucht dafür tag.read, tag.create und tag.asset |
+| 23.12.2026 | Dirk | Hochladen macht nach einem Abbruch bei einer Datei mit den übrigen weiter |
+| 23.12.2026 | Dirk | Favoriten von Fotos, die auf dem Handy und auf Immich liegen, werden in beide Richtungen abgeglichen |
+| 23.12.2026 | Dirk | Automatische Sicherung für Favoriten, Stichworte, App-Alben und Bearbeitungswerte, mit Wiederherstellen unter «Mehr», «Sicherung» |
 | 23.12.2026 | Dirk | Verlauf und Regeln für die Zusammenarbeit ergänzt |
 | 23.12.2026 | Dirk | Version 1.7 ins Repository übernommen, ohne Signaturschlüssel |
 
@@ -33,12 +38,15 @@ Git ignoriert beide Dateien. Ohne sie wird die Release-Version nicht signiert.
 - `MainActivity.java`: Fenster, Rechte, Teilen, Zurück-Taste
 - `Medien.java`: Bilder lesen, sichern, Papierkorb (MediaStore)
 - `Immich.java`, `Konto.java`, `Hochladen.java`: Server, Einstellungen, Hochladen im Hintergrund
+- `Sicherung.java`, `assets/sicherung.js`: Favoriten, Stichworte, Alben und Bearbeitungswerte sichern und wiederherstellen
+- `assets/stichworte.js`: Stichworte mit den Tags von Immich abgleichen
 - `MiniServer.java`: gibt der Oberfläche Bilder, nur auf 127.0.0.1 und mit Zufallsschlüssel
 - `assets/`: Oberfläche, Editor und RAW-Decoder. Farbprofile der Kameras stammen aus LibRaw.
 
 ## Daten
 - Originale werden nie verändert. Bearbeitungen liegen in «Pictures/Nacht Galerie», bei Serverbildern als neues Bild auf Immich.
 - Der API-Schlüssel liegt im privaten Speicher der App und geht nur an die eingetragene Adresse.
+- Favoriten, Stichworte, Alben aus der App und Bearbeitungswerte sichert die App nach jeder Änderung als JSON-Datei in «Documents/Nacht Galerie», je Tag eine, die letzten sieben bleiben. Unter «Mehr», «Sicherung» lässt sie sich auch anderswo speichern und nach einer Neuinstallation oder auf einem neuen Handy wiederherstellen. Bilder werden dabei an Name, Grösse, Zeit und Immich-Kennung erkannt.
 
 
 ## Karte
