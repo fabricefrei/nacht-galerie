@@ -418,7 +418,7 @@ final class Medien implements MiniServer.Quelle {
                 kopiere(inhalt, o);
             }
             if (tmp.length() == 0) throw new IOException("Leeres Bild");
-            exif(tmp, null, zeit);
+            exif(tmp, serverDaten(im, f.get("orig")), zeit);
             Immich.Oeffner auf = () -> new FileInputStream(tmp);
             String id = im.hochladen(f.get("name"), "image/jpeg", tmp.length(), zeit, System.currentTimeMillis(), Immich.pruefsumme(auf), auf);
             String alt = f.get("ersetze");
@@ -486,7 +486,7 @@ final class Medien implements MiniServer.Quelle {
                 kopiere(inhalt, o);
             }
             if (tmp.length() == 0) throw new IOException("Leeres Bild");
-            exif(tmp, f.get("orig"), zeit);
+            exif(tmp, handyDaten(f.get("orig")), zeit);
             try (InputStream in = new FileInputStream(tmp); OutputStream o = r.openOutputStream(ziel, "wt")) {
                 if (o == null) throw new IOException("Datei nicht beschreibbar");
                 kopiere(in, o);
@@ -506,30 +506,76 @@ final class Medien implements MiniServer.Quelle {
     }
 
     /** Aufnahmedatum, Kamera und Ort vom Original übernehmen. */
-    private void exif(File ziel, String original, long zeit) {
+    /** Kameradaten des Originals auf dem Handy, oder null. */
+    private ExifInterface handyDaten(String id) {
+        if (id == null || !id.matches("[0-9]+")) return null;
+        try (InputStream in = r.openInputStream(ContentUris.withAppendedId(BILDER, Long.parseLong(id)))) {
+            return in == null ? null : new ExifInterface(in);
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** Kameradaten des Originals auf Immich, oder null. Aus einer Datei, weil manche Formate beim Lesen springen. */
+    private ExifInterface serverDaten(Immich im, String id) {
+        if (id == null || !id.startsWith("i")) return null;
+        File t = null;
+        try {
+            t = File.createTempFile("orig", null, k.getCacheDir());
+            try (OutputStream o = new FileOutputStream(t)) {
+                im.laden(id.substring(1), o);
+            }
+            return new ExifInterface(t.getAbsolutePath());
+        } catch (IOException | RuntimeException e) {
+            return null;
+        } finally {
+            if (t != null) t.delete();
+        }
+    }
+
+    private static void exif(File ziel, ExifInterface a, long zeit) {
         try {
             ExifInterface n = new ExifInterface(ziel.getAbsolutePath());
-            String datum = new java.text.SimpleDateFormat("yyyy:MM:dd HH:mm:ss", java.util.Locale.ROOT).format(new java.util.Date(zeit));
-            if (original != null && original.matches("[0-9]+")) {
-                try (InputStream in = r.openInputStream(ContentUris.withAppendedId(BILDER, Long.parseLong(original)))) {
-                    if (in != null) {
-                        ExifInterface a = new ExifInterface(in);
-                        String[] tags = {ExifInterface.TAG_MAKE, ExifInterface.TAG_MODEL, ExifInterface.TAG_ISO_SPEED_RATINGS, ExifInterface.TAG_F_NUMBER,
-                                ExifInterface.TAG_EXPOSURE_TIME, ExifInterface.TAG_FOCAL_LENGTH, ExifInterface.TAG_GPS_LATITUDE, ExifInterface.TAG_GPS_LATITUDE_REF,
-                                ExifInterface.TAG_GPS_LONGITUDE, ExifInterface.TAG_GPS_LONGITUDE_REF, ExifInterface.TAG_OFFSET_TIME_ORIGINAL};
-                        for (String x : tags) if (a.getAttribute(x) != null) n.setAttribute(x, a.getAttribute(x));
-                    }
-                } catch (IOException | RuntimeException e) {
-                    // Ohne Kameradaten weiter
-                }
+            if (a != null) {
+                String[] tags = {ExifInterface.TAG_MAKE, ExifInterface.TAG_MODEL, ExifInterface.TAG_ISO_SPEED_RATINGS, ExifInterface.TAG_F_NUMBER,
+                        ExifInterface.TAG_EXPOSURE_TIME, ExifInterface.TAG_FOCAL_LENGTH, ExifInterface.TAG_GPS_LATITUDE, ExifInterface.TAG_GPS_LATITUDE_REF,
+                        ExifInterface.TAG_GPS_LONGITUDE, ExifInterface.TAG_GPS_LONGITUDE_REF};
+                for (String x : tags) if (a.getAttribute(x) != null) n.setAttribute(x, a.getAttribute(x));
             }
-            n.setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL, datum);
-            n.setAttribute(ExifInterface.TAG_DATETIME, datum);
+            String[] d = datum(a == null ? null : a.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL), a == null ? null : a.getAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL), zeit);
+            n.setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL, d[0]);
+            n.setAttribute(ExifInterface.TAG_DATETIME, d[0]);
+            if (d[1] != null) {
+                n.setAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL, d[1]);
+                n.setAttribute(ExifInterface.TAG_OFFSET_TIME, d[1]);
+            }
             n.setAttribute(ExifInterface.TAG_ORIENTATION, "1");
             n.saveAttributes();
         } catch (IOException | RuntimeException e) {
             // Das Bild selbst ist wichtiger als die Zusatzdaten.
         }
+    }
+
+    /**
+     * Aufnahmezeit [Datum, Zeitzone] für die bearbeitete Fassung. Sie übernimmt die Angaben des Originals unverändert, auch eine
+     * fehlende Zeitzone, damit jedes Programm beide gleich liest. Hat das Original keine Zeit oder wurde sie auf Immich
+     * geändert, gilt zeit in der Zeitzone des Handys.
+     */
+    static String[] datum(String original, String zone, long zeit) {
+        java.time.format.DateTimeFormatter f = java.time.format.DateTimeFormatter.ofPattern("uuuu:MM:dd HH:mm:ss", java.util.Locale.ROOT);
+        java.time.Instant i = java.time.Instant.ofEpochMilli(zeit);
+        try {
+            java.time.LocalDateTime o = java.time.LocalDateTime.parse(original.trim(), f);
+            // Ohne Zeitzone weicht die Zeit nur um eine ganze Zonenverschiebung ab, in Schritten von 15 Minuten
+            long ab = o.toEpochSecond(java.time.ZoneOffset.UTC) - i.getEpochSecond();
+            boolean gleich = zone == null ? Math.abs(ab) <= 14 * 3600 && ab % 900 == 0
+                    : o.toEpochSecond(java.time.ZoneOffset.of(zone.trim())) == i.getEpochSecond();
+            if (gleich) return new String[]{original.trim(), zone == null ? null : zone.trim()};
+        } catch (RuntimeException e) {
+            // Kein lesbares Datum im Original
+        }
+        java.time.ZoneOffset z = java.time.ZoneId.systemDefault().getRules().getOffset(i);
+        return new String[]{f.format(i.atOffset(z)), z.getTotalSeconds() == 0 ? "+00:00" : z.getId()};
     }
 
     private boolean tu(String befehl, String text) throws Exception {
