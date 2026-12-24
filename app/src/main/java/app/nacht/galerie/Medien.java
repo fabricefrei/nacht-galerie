@@ -317,10 +317,17 @@ final class Medien implements MiniServer.Quelle {
                 return MiniServer.Antwort.json(new JSONObject().put("id", Hochladen.einzeln(k, q.getLong("id"))).toString());
             case "papierkorb":
                 o.immich().papierkorb(kennungen(q));
+                o.weg(kennungen(q), 1);
                 break;
             case "zurueckholen":
                 o.immich().zurueckholen(kennungen(q));
+                o.weg(kennungen(q), 0);
                 break;
+            case "endgueltig":
+                o.weg(o.immich().endgueltig(kennungen(q)), 2);
+                break;
+            case "gleich":
+                return MiniServer.Antwort.json(Hochladen.gleich(k, q.getJSONArray("ids")).toString());
             case "favorit":
                 o.immich().favorit(kennungen(q), q.getBoolean("an"));
                 o.herzen(q.getJSONArray("ids"), q.getBoolean("an"));

@@ -151,29 +151,43 @@ class Immich {
         return v;
     }
 
-    /** Alle Fotos und Videos der Zeitleiste, im gleichen Aufbau wie Medien.liste(), dazu Favorit und Prüfsumme. */
+    /** Alle Fotos und Videos der Zeitleiste und des Papierkorbs, im gleichen Aufbau wie Medien.liste(), dazu Favorit und Prüfsumme. */
     String liste() throws IOException, JSONException {
-        return sammeln(null);
+        StringBuilder o = new StringBuilder("[");
+        sammeln(o, null, false);
+        int n = o.length();
+        try {
+            sammeln(o, null, true);
+        } catch (Fehler e) {
+            if (e.code != 400) throw e;
+            // Kennt eine Version die Suche im Papierkorb nicht, bleibt er in der App leer
+            o.setLength(n);
+        }
+        return o.append(']').toString();
     }
 
     /** Inhalt eines Albums, auch Fotos von anderen. Gleicher Aufbau wie liste(), am Ende dazu der Besitzer. */
     String album(String album) throws IOException, JSONException {
-        if (version() >= 3) return sammeln(id(album));
-        // Ältere Versionen finden über die Suche nur eigene Fotos, liefern sie dafür mit dem Album
         StringBuilder o = new StringBuilder("[");
+        if (version() >= 3) {
+            sammeln(o, id(album), false);
+            return o.append(']').toString();
+        }
+        // Ältere Versionen finden über die Suche nur eigene Fotos, liefern sie dafür mit dem Album
         JSONArray l = new JSONObject(json("GET", "/albums/" + id(album), null)).optJSONArray("assets");
-        if (l != null) zeilen(l, o, true);
+        if (l != null) zeilen(l, o, true, false);
         return o.append(']').toString();
     }
 
-    private String sammeln(String album) throws IOException, JSONException {
-        StringBuilder o = new StringBuilder("[");
+    /** Zeitleiste (album = null), Album oder Papierkorb (weg) seitenweise holen. */
+    private void sammeln(StringBuilder o, String album, boolean weg) throws IOException, JSONException {
         Object seite = 1;
         String marke = null;
         boolean daten = true;
         for (int runde = 0; runde < 2000; runde++) {
             JSONObject q = new JSONObject().put("size", 1000);
-            if (album == null) q.put("visibility", "timeline");
+            if (weg) q.put("withDeleted", true).put("trashedAfter", "1970-01-01T00:00:00.000Z");
+            else if (album == null) q.put("visibility", "timeline");
             else q.put("albumIds", new JSONArray().put(album));
             if (daten) q.put("withExif", true);
             if (marke != null) q.put("cursor", marke);
@@ -187,14 +201,13 @@ class Immich {
                 daten = false;
                 continue;
             }
-            zeilen(a.getJSONArray("items"), o, album != null);
+            zeilen(a.getJSONArray("items"), o, album != null, weg);
             String n = a.isNull("nextPage") ? "" : a.optString("nextPage", "");
             String m = a.isNull("nextCursor") ? "" : a.optString("nextCursor", "");
             if (!n.isEmpty() && marke == null) seite = Integer.parseInt(n);
             else if (!m.isEmpty()) marke = m;
             else break;
         }
-        return o.append(']').toString();
     }
 
     private static JSONObject person(JSONObject u) throws JSONException {
@@ -329,14 +342,16 @@ class Immich {
         return o.toString();
     }
 
-    private static void zeilen(JSONArray l, StringBuilder o, boolean album) throws JSONException {
+    private static void zeilen(JSONArray l, StringBuilder o, boolean album, boolean weg) throws JSONException {
         for (int i = 0; i < l.length(); i++) {
             JSONObject a = l.getJSONObject(i);
             String typ = a.optString("type");
-            if (!"IMAGE".equals(typ) && !"VIDEO".equals(typ) || a.optBoolean("isTrashed")) continue;
+            if (!"IMAGE".equals(typ) && !"VIDEO".equals(typ) || a.optBoolean("isTrashed") != weg) continue;
+            // Fehlt nur die Datei einer externen Bibliothek, lässt sich hier nichts zurückholen
+            if (weg && a.optBoolean("isOffline")) continue;
             String sicht = a.optString("visibility", "timeline");
-            // In Alben gehören auch archivierte Bilder, gesperrte nie
-            if (album ? "locked".equals(sicht) || "hidden".equals(sicht) : !"timeline".equals(sicht)) continue;
+            // In Alben und in den Papierkorb gehören auch archivierte Bilder, gesperrte nie
+            if (album || weg ? "locked".equals(sicht) || "hidden".equals(sicht) : !"timeline".equals(sicht)) continue;
             long zeit = zeit(a.optString("fileCreatedAt"));
             JSONObject e = a.optJSONObject("exifInfo");
             int w = a.optInt("width", e == null ? 0 : e.optInt("exifImageWidth"));
@@ -345,7 +360,7 @@ class Immich {
             o.append('[').append(JSONObject.quote("i" + a.getString("id"))).append(',').append("VIDEO".equals(typ) ? 1 : 0).append(',')
                     .append(JSONObject.quote(a.optString("originalFileName"))).append(',').append(zeit).append(',').append(w).append(',').append(h)
                     .append(',').append(dauer(a.opt("duration"))).append(',').append(e == null ? 0 : e.optLong("fileSizeInByte"))
-                    .append(",\"Immich\",").append(JSONObject.quote(a.optString("originalMimeType"))).append(",0,").append(zeit(a.optString("updatedAt")) / 1000)
+                    .append(",\"Immich\",").append(JSONObject.quote(a.optString("originalMimeType"))).append(weg ? ",1," : ",0,").append(zeit(a.optString("updatedAt")) / 1000)
                     .append(',').append(a.optBoolean("isFavorite") ? 1 : 0).append(',').append(JSONObject.quote(a.optString("checksum")));
             if (e != null) {
                 for (String f : new String[]{"make", "model", "lensModel"}) o.append(',').append(JSONObject.quote(e.isNull(f) ? "" : e.optString(f)));
@@ -489,6 +504,36 @@ class Immich {
 
     void zurueckholen(List<String> l) throws IOException, JSONException {
         json("POST", "/trash/restore/assets", ids(l));
+    }
+
+    /** Löscht nur, was jetzt noch im Papierkorb liegt. Was inzwischen anderswo zurückgeholt wurde, bleibt. Gibt die gelöschten Kennungen zurück. */
+    List<String> endgueltig(List<String> l) throws IOException, JSONException {
+        StringBuilder o = new StringBuilder("[");
+        sammeln(o, null, true);
+        JSONArray a = new JSONArray(o.append(']').toString());
+        java.util.Set<String> da = new java.util.HashSet<>();
+        for (int i = 0; i < a.length(); i++) da.add(a.getJSONArray(i).getString(0).substring(1));
+        List<String> weg = new ArrayList<>(l);
+        weg.retainAll(da);
+        if (!weg.isEmpty()) json("DELETE", "/assets", ids(weg).put("force", true));
+        return weg;
+    }
+
+    /** Welche dieser Dateien liegen genau so auf dem Server und nicht im Papierkorb? Prüfsummen je Nummer rein, [[Nummer, Kennung]] zurück. */
+    JSONArray vorhanden(java.util.Map<String, String> summen) throws IOException, JSONException {
+        JSONArray q = new JSONArray();
+        for (java.util.Map.Entry<String, String> e : summen.entrySet()) q.put(new JSONObject().put("id", e.getKey()).put("checksum", e.getValue()));
+        JSONArray o = new JSONArray();
+        if (q.length() == 0) return o;
+        JSONArray a = new JSONObject(json("POST", "/assets/bulk-upload-check", new JSONObject().put("assets", q))).getJSONArray("results");
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject x = a.getJSONObject(i);
+            // Fehlt eine Angabe, gilt das Bild als nicht vorhanden
+            if ("duplicate".equals(x.optString("reason")) && !x.isNull("assetId") && !x.optBoolean("isTrashed", true)) {
+                o.put(new JSONArray().put(x.getString("id")).put("i" + x.getString("assetId")));
+            }
+        }
+        return o;
     }
 
     void favorit(List<String> l, boolean an) throws IOException, JSONException {

@@ -4,7 +4,7 @@
    Aufbau: b = Bilder [{n,g,t,o,i,w:Werte,orig:Stelle des Originals in b}], alb = Alben [{n,b:[Stellen in b]}] */
 const SICHART='nacht-galerie-sicherung',IMID=/^i[0-9a-f-]{36}$/i;
 function sichDaten(){const b=[],wo=new Map,stelle=id=>{if(wo.has(id))return wo.get(id);const p=PM.get(id),i=p?imK(p):IMID.test(id)?id:null;if(!p&&!i)return-1;b.push({...(p?{n:p.name,g:p.gr,t:+p.d,o:p.ord}:{}),...(i?{i}:{})});wo.set(id,b.length-1);return b.length-1};
-const nimm=(id,w)=>{const{orig,z,fs,ts,...r}=w;if(!Object.keys(r).length)return;const k=stelle(id);if(k<0)return;b[k].w=r;if(orig){const o=stelle(orig);if(o>=0)b[k].orig=o}};
+const nimm=(id,w)=>{const{orig,z,fs,ts,iw,...r}=w;if(!Object.keys(r).length)return;const k=stelle(id);if(k<0)return;b[k].w=r;if(orig){const o=stelle(orig);if(o>=0)b[k].orig=o}};
 for(const id in ZU.weg_)if(IMID.test(id))nimm(id,ZU.weg_[id]);
 for(const p of[...P,...ALBX.values()])if(String(p.id)[0]!=='x')nimm(p.id,werte(p));
 const alb=ALB.map(a=>({n:a.n,b:a.ids.map(stelle).filter(k=>k>=0)}));return{art:SICHART,v:1,b,alb}}

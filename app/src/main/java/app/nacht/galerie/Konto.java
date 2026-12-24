@@ -43,16 +43,31 @@ final class Konto {
 
     /** Zuletzt an Immich übertragene Herzen: Kennung -> [Zeitpunkt, gesetzt] */
     private static final java.util.Map<String, Object[]> HERZEN = new java.util.HashMap<>();
+    /** Zuletzt auf Immich gelöscht oder zurückgeholt: Kennung -> [Zeitpunkt, 0 zurück, 1 im Papierkorb, 2 endgültig weg] */
+    private static final java.util.Map<String, long[]> WEG = new java.util.HashMap<>();
 
     /** Übertragene Herzen auch in der gemerkten Liste nachführen, sonst sähe der alte Stand wie eine Änderung auf Immich aus. */
     void herzen(JSONArray ids, boolean an) throws IOException, JSONException {
         synchronized (SPERRE) {
             long jetzt = System.nanoTime();
             for (int i = 0; i < ids.length(); i++) HERZEN.put(ids.getString(i), new Object[]{jetzt, an});
-            if (!liste().exists()) return;
-            try (InputStream in = new FileInputStream(liste())) {
-                schreiben(liste(), nachgefuehrt(Immich.text(in), jetzt));
-            }
+            nachfuehren(jetzt);
+        }
+    }
+
+    /** Gelöschtes und Zurückgeholtes in der gemerkten Liste nachführen, sonst wäre es bis zum nächsten Abgleich am falschen Ort. */
+    void weg(java.util.List<String> ids, int stand) throws IOException, JSONException {
+        synchronized (SPERRE) {
+            long jetzt = System.nanoTime();
+            for (String i : ids) WEG.put("i" + i, new long[]{jetzt, stand});
+            nachfuehren(jetzt);
+        }
+    }
+
+    private void nachfuehren(long seit) throws IOException, JSONException {
+        if (!liste().exists()) return;
+        try (InputStream in = new FileInputStream(liste())) {
+            schreiben(liste(), nachgefuehrt(Immich.text(in), seit));
         }
     }
 
@@ -64,14 +79,21 @@ final class Konto {
     }
 
     private static String nachgefuehrt(String text, long seit) throws JSONException {
-        if (HERZEN.values().stream().noneMatch(h -> (long) h[0] - seit >= 0)) return text;
+        if (HERZEN.values().stream().noneMatch(h -> (long) h[0] - seit >= 0) && WEG.values().stream().noneMatch(w -> w[0] - seit >= 0)) return text;
         JSONArray l = new JSONArray(text);
+        JSONArray neu = new JSONArray();
         for (int i = 0; i < l.length(); i++) {
             JSONArray z = l.getJSONArray(i);
             Object[] h = HERZEN.get(z.getString(0));
             if (h != null && (long) h[0] - seit >= 0) z.put(12, (boolean) h[1] ? 1 : 0);
+            long[] w = WEG.get(z.getString(0));
+            if (w != null && w[0] - seit >= 0) {
+                if (w[1] == 2) continue;
+                z.put(10, w[1]);
+            }
+            neu.put(z);
         }
-        return l.toString();
+        return neu.toString();
     }
 
     File alben() {

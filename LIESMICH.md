@@ -10,6 +10,7 @@ Wir arbeiten zu zweit an der App. Hier steht, wer wann was gemacht hat, das Neue
 
 | Datum | Wer | Was |
 |---|---|---|
+| 24.12.2026 | Dirk | «Löschen» gilt auf dem Handy und auf Immich, der Papierkorb zeigt beide Orte und fragt vor dem endgültigen Löschen nach. Neu «Speicher freigeben» für Handykopien, die unverändert auf Immich liegen, und ein Hinweis beim Bearbeiten von Videos |
 | 23.12.2026 | Dirk | Skriptfehler behoben, der beim Start manchmal im Protokoll stand, weil die Bildschirmränder vor der Seite bereit waren |
 | 23.12.2026 | Dirk | Stichworte werden mit den Tags von Immich in beide Richtungen abgeglichen, der API-Schlüssel braucht dafür tag.read, tag.create und tag.asset |
 | 23.12.2026 | Dirk | Hochladen macht nach einem Abbruch bei einer Datei mit den übrigen weiter |

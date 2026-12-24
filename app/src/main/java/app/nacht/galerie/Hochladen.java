@@ -138,6 +138,45 @@ public final class Hochladen extends JobService {
         if (sofort) s.schedule(new JobInfo.Builder(SOFORT, n).setRequiredNetworkType(netz).build());
     }
 
+    private static Aufnahme aufnahme(ContentResolver r, long nr) throws IOException {
+        String[] s = {MediaStore.Files.FileColumns.MEDIA_TYPE, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.DATE_TAKEN, MediaStore.MediaColumns.DATE_MODIFIED, MediaStore.MediaColumns.MIME_TYPE};
+        try (Cursor z = r.query(ContentUris.withAppendedId(MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL), nr), s, null, null, null)) {
+            if (z == null || !z.moveToFirst()) throw new IOException("Dieses Bild gibt es nicht mehr");
+            Aufnahme a = new Aufnahme();
+            a.id = nr;
+            a.video = z.getInt(0) == 3;
+            a.name = z.getString(1);
+            a.geaendert = z.getLong(3);
+            a.aufgenommen = z.isNull(2) || z.getLong(2) <= 0 ? a.geaendert * 1000 : z.getLong(2);
+            a.typ = z.getString(4);
+            return a;
+        }
+    }
+
+    /** Welche dieser Bilder liegen Byte für Byte gleich auf Immich? Was sich nicht sicher sagen lässt, fehlt in der Antwort: [[Nummer, Kennung]] */
+    static JSONArray gleich(Context c, JSONArray ids) throws IOException, JSONException {
+        // Ohne dieses Recht entfernt Android den Aufnahmeort, die Prüfsummen könnten nie stimmen
+        if (c.checkSelfPermission(Manifest.permission.ACCESS_MEDIA_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            throw new IOException("Zum Vergleichen fehlt das Recht, den Aufnahmeort zu lesen");
+        }
+        Konto k = new Konto(c);
+        ContentResolver r = c.getContentResolver();
+        JSONObject stand = k.stand();
+        java.util.Map<String, String> summen = new java.util.LinkedHashMap<>();
+        for (int i = 0; i < ids.length(); i++) {
+            String nr = String.valueOf(ids.getLong(i));
+            try {
+                Aufnahme a = aufnahme(r, ids.getLong(i));
+                JSONArray alt = stand.optJSONArray(nr);
+                Uri u = a.uri();
+                summen.put(nr, alt != null && alt.optLong(0) == a.geaendert ? alt.getString(1) : Immich.pruefsumme(() -> oeffne(r, u)));
+            } catch (IOException | RuntimeException e) {
+                // Nicht lesbar, also bleibt das Bild auf dem Handy
+            }
+        }
+        return k.immich().vorhanden(summen);
+    }
+
     /** Ein einzelnes Bild sofort hochladen, zum Beispiel für ein Album. Gibt die Kennung auf Immich zurück. */
     static String einzeln(Context c, long nr) throws IOException, JSONException {
         if (c.checkSelfPermission(Manifest.permission.ACCESS_MEDIA_LOCATION) != PackageManager.PERMISSION_GRANTED) {
@@ -145,17 +184,7 @@ public final class Hochladen extends JobService {
         }
         Konto k = new Konto(c);
         ContentResolver r = c.getContentResolver();
-        Aufnahme a = new Aufnahme();
-        String[] s = {MediaStore.Files.FileColumns.MEDIA_TYPE, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.DATE_TAKEN, MediaStore.MediaColumns.DATE_MODIFIED, MediaStore.MediaColumns.MIME_TYPE};
-        try (Cursor z = r.query(ContentUris.withAppendedId(MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL), nr), s, null, null, null)) {
-            if (z == null || !z.moveToFirst()) throw new IOException("Dieses Bild gibt es nicht mehr");
-            a.id = nr;
-            a.video = z.getInt(0) == 3;
-            a.name = z.getString(1);
-            a.geaendert = z.getLong(3);
-            a.aufgenommen = z.isNull(2) || z.getLong(2) <= 0 ? a.geaendert * 1000 : z.getLong(2);
-            a.typ = z.getString(4);
-        }
+        Aufnahme a = aufnahme(r, nr);
         JSONArray alt = k.stand().optJSONArray(String.valueOf(nr));
         if (alt != null && alt.optLong(0) == a.geaendert) return alt.getString(2);
         Uri u = a.uri();
