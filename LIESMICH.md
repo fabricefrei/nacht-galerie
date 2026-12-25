@@ -10,6 +10,7 @@ Wir arbeiten zu zweit an der App. Hier steht, wer wann was gemacht hat, das Neue
 
 | Datum | Wer | Was |
 |---|---|---|
+| 25.12.2026 | Dirk | Probelauf der «Freigabe» legt nichts mehr unter «Releases» ab |
 | 25.12.2026 | Dirk | Neuer Signaturschlüssel. Der alte bestätigt ihn einmal (`signatur/nachweis.bin`), darum lässt sich die App ohne Deinstallieren über die bisherige installieren |
 | 25.12.2026 | Dirk | Ablauf «Freigabe» kann nur den Schlüssel prüfen, ohne etwas zu bauen |
 | 25.12.2026 | Dirk | Version 1.8.2 (Code 11): Beim Zoomen im Raster bleibt das Bild unter den Fingern sichtbar, die Liste springt nicht mehr an eine andere Stelle |
@@ -72,7 +73,7 @@ Wer trotzdem selbst eine Release-Version signieren will, richtet ihn so ein:
 Git ignoriert beide Dateien. Ohne sie wird die Release-Version nicht signiert.
 
 ### Von GitHub signieren lassen
-Der Ablauf «Freigabe» (`.github/workflows/freigabe.yml`) baut die Version zum Verteilen, signiert sie, prüft Zertifikat und Nachweis und legt die APK unter «Releases» ab. Er läuft nur von Hand auf `main` oder mit einem Tag wie `v1.8`, nie bei Pull Requests. Mit dem Häkchen «Probelauf» geht es auf jedem Zweig, die APK liegt dann nur als Entwurf unter «Releases».
+Der Ablauf «Freigabe» (`.github/workflows/freigabe.yml`) baut die Version zum Verteilen, signiert sie, prüft Zertifikat und Nachweis und legt die APK unter «Releases» ab. Er läuft nur von Hand auf `main` oder mit einem Tag wie `v1.8`, nie bei Pull Requests. Mit dem Häkchen «Probelauf» geht es auf jedem Zweig, die APK liegt dann sieben Tage beim Lauf unter «Artifacts» und nicht unter «Releases».
 
 Einmal einrichten, unter «Settings», «Secrets and variables», «Actions», «New repository secret»:
 1. Schlüssel in die Zwischenablage kopieren, in PowerShell mit dem Pfad zur eigenen Datei: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\Pfad\zu\nacht.jks")) | Set-Clipboard`
