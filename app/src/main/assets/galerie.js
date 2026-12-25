@@ -44,12 +44,12 @@ Object.assign(p,{name,d:new Date(zeit),w,h,dauer:dauer/1000,gr,ord:ord||'Ohne Or
 if(!p.datei)p.datei={arrayBuffer:async()=>{const r=await fetch('datei/'+id+p.q);if(!r.ok)throw Error('Datei nicht lesbar');return r.arrayBuffer()}};return p}
 let ZU={};
 /* ---- Fortschritt beim Hochladen ---- */
-let UP={},upT,upN=0,upFertig=0;const FRISCH=new Map;
+let UP={},upT,upN=0,upE=true,upFertig=0;const FRISCH=new Map;
 const upT_=()=>UP.pruef||!UP.gr?0:Math.min(1,UP.n/UP.gr).toFixed(3),wieV=n=>n===1?'1 Aufnahme':n+' Aufnahmen';
 async function upHol(){clearTimeout(upT);if(!IM.da||!IM.hochladen){UP={};upMal();return}if(!document.hidden){const war=UP;try{UP=await hol('immich/fortschritt?ab='+upN);upN=UP.fn||0}catch(e){UP={}}
 const neu_=(UP.fertig||[]).filter(([i])=>!FRISCH.has(i));for(const[i,s]of neu_){FRISCH.set(i,s);const p=PM.get(i);if(p&&!p.im){p.im=s;ortNeu(p)}/* Gelöscht, während es noch hochlud */if(p&&p.weg&&NACH.delete(i)){p.im=s;p.iw=imK(p);wegAb()}}
 if(war.laeuft&&war.id!==UP.id){const p=PM.get(war.id);if(p)ortNeu(p)}if(UP.laeuft){const p=PM.get(UP.id);if(p)ortNeu(p)}
-if(war.laeuft&&!UP.laeuft){if(!UP.offen&&!UP.fehler){upFertig=war.gesamt;setTimeout(()=>{upFertig=0;upMal()},4500)}abgl=0;neuLaden()}upMal()}
+/* Ein kurzer Upload beginnt und endet zwischen zwei Abfragen, ihn verraten nur die neu fertigen */const kurz=!upE&&!war.laeuft&&neu_.length;upE=false;if((war.laeuft||kurz)&&!UP.laeuft){if(!UP.offen&&!UP.fehler){upFertig=kurz||war.gesamt;setTimeout(()=>{upFertig=0;upMal()},4500)}abgl=0;neuLaden()}upMal()}
 upT=setTimeout(upHol,UP.laeuft?600:UP.offen&&UP.netz==='da'?4000:12000)}
 function ortNeu(p){for(const e of $$(`[data-p="${p.id}"] .w`)){e.className='w '+ortA(p);const r=e.querySelector('.ri');if(r&&UP.laeuft&&UP.id==p.id)r.style.setProperty('--p',upT_());else e.innerHTML=ortI(p,true)}}
 /* dieselbe Karte steht über den Fotos und im Immich-Blatt */
