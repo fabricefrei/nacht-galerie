@@ -36,6 +36,9 @@ final class Neuerung {
     /** Die einzige Stelle mit der Adresse des Repos. */
     private static final String REPO = "fabricefrei/nacht-galerie";
     private static final String GITHUB = "https://api.github.com";
+    /** Obtainium, F-Droid und Verwandte halten installierte Apps selbst aktuell. Der Play Store steht hier, weil sich Obtainium auf Wunsch für ihn ausgibt. */
+    private static final Set<String> VERWALTER = new HashSet<>(Arrays.asList("dev.imranr.obtainium", "dev.imranr.obtainium.fdroid", "dev.bikram.obtainx",
+            "org.fdroid.fdroid", "org.fdroid.basic", "com.looker.droidify", "com.machiav3lli.fdroid", "com.android.vending"));
     private static final long GRENZE = 200_000_000L;
     private final Context k;
     private final SharedPreferences p;
@@ -70,12 +73,27 @@ final class Neuerung {
         }
     }
 
+    /** Wer die App installiert hat und darum auch ihre Updates bringt, oder null, wenn sie selbst suchen soll. */
+    private String verwalter() {
+        PackageManager m = k.getPackageManager();
+        try {
+            String von = m.getInstallSourceInfo(k.getPackageName()).getInstallingPackageName();
+            if (von == null || !VERWALTER.contains(von)) return null;
+            if (von.equals("com.android.vending")) return "deinen App-Store";
+            return m.getApplicationLabel(m.getApplicationInfo(von, 0)).toString();
+        } catch (PackageManager.NameNotFoundException e) {
+            return null;
+        }
+    }
+
     /** Wartet nicht auf eine laufende Suche, sonst stünde die Oberfläche so lange still. */
     String stand() throws IOException, JSONException {
         PackageInfo ich = eigene(0);
         JSONObject o = new JSONObject().put("v", ich.versionName).put("zeit", p.getLong("zeit", 0))
                 .put("darf", k.getPackageManager().canRequestPackageInstalls());
-        if (p.getLong("code", 0) <= ich.getLongVersionCode()) datei().delete();
+        String von = verwalter();
+        if (von != null) o.put("von", von);
+        if (von != null || p.getLong("code", 0) <= ich.getLongVersionCode()) datei().delete();
         else if (datei().exists()) {
             o.put("neu", new JSONObject().put("v", p.getString("name", "")).put("text", p.getString("text", "")).put("gr", datei().length())
                     .put("spaeter", p.getLong("spaeter", 0) == p.getLong("code", 0)));
