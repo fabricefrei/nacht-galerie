@@ -10,6 +10,7 @@ Wir arbeiten zu zweit an der App. Hier steht, wer wann was gemacht hat, das Neue
 
 | Datum | Wer | Was |
 |---|---|---|
+| 25.12.2026 | Dirk | Version 1.8.1 (Code 10), nach dem Ausprobieren auf dem Handy: Zoomen im Raster vergrössert nur die Fotos. Antippen zeigt die Leisten auch im vergrösserten Foto. Werkzeugleiste im Editor lässt sich verschieben. Beim ersten Löschen bietet die App an, künftig nicht mehr nachzufragen |
 | 25.12.2026 | Dirk | Lizenzhinweise und Lizenztexte für LibRaw, Media3, AndroidX, Kotlin, Guava und den Gradle-Wrapper ergänzt |
 | 25.12.2026 | Dirk | GitHub kann die Version zum Verteilen bauen und signieren (Ablauf «Freigabe»), der Schlüssel kommt als Secret dazu |
 | 25.12.2026 | Dirk | Version 1.8 (Code 9) zum Verteilen |
