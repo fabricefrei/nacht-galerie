@@ -10,6 +10,12 @@ Wir arbeiten zu zweit an der App. Hier steht, wer wann was gemacht hat, das Neue
 
 | Datum | Wer | Was |
 |---|---|---|
+| 25.12.2026 | Dirk | Version 1.9 (Code 16): Bedienung nach Best Practices überarbeitet. Bildinformationen über ein einziges i oder Hochwischen, unten dafür «Album». Editor mit fünf Gruppen (Zuschnitt, Licht, Farbe, Filter, Werkzeuge) ohne Schieben, auch im Querformat. Suche zeigt beim Öffnen nur noch das zuletzt Gesuchte, alles Weitere steckt im Filterknopf. Menü mit drei Punkten statt blauem Plus, geteilt in Aufräumen und Einstellungen. Auswahl mit Anzahl und X oben. Speicherort als Filterknopf, Rückblicke niedriger, Favoriten und Papierkorb oben unter «Alben». Schriftgrösse des Handys gilt auch in der App, Knöpfe mindestens 48 Punkte. Vergrösserte Bilder sind beim Verschieben überall gleich scharf und gleiten beim Loslassen aus. Nach dem Drehen des Handys stimmt die Übersicht wieder. Beim Bearbeiten von Videos sind Schneiden und Farben getrennt, so bleibt mehr vom Video zu sehen, und Anfang, Ende und neue Länge stehen dabei |
+| 25.12.2026 | Dirk | Probelauf der «Freigabe» legt nichts mehr unter «Releases» ab |
+| 25.12.2026 | Dirk | Neuer Signaturschlüssel. Der alte bestätigt ihn einmal (`signatur/nachweis.bin`), darum lässt sich die App ohne Deinstallieren über die bisherige installieren |
+| 25.12.2026 | Dirk | Ablauf «Freigabe» kann nur den Schlüssel prüfen, ohne etwas zu bauen |
+| 25.12.2026 | Dirk | Version 1.8.2 (Code 11): Beim Zoomen im Raster bleibt das Bild unter den Fingern sichtbar, die Liste springt nicht mehr an eine andere Stelle |
+| 25.12.2026 | Dirk | Version 1.8.1 (Code 10), nach dem Ausprobieren auf dem Handy: Zoomen im Raster vergrössert nur die Fotos. Antippen zeigt die Leisten auch im vergrösserten Foto. Werkzeugleiste im Editor lässt sich verschieben. Beim ersten Löschen bietet die App an, künftig nicht mehr nachzufragen |
 | 25.12.2026 | Dirk | Lizenzhinweise und Lizenztexte für LibRaw, Media3, AndroidX, Kotlin, Guava und den Gradle-Wrapper ergänzt |
 | 25.12.2026 | Dirk | GitHub kann die Version zum Verteilen bauen und signieren (Ablauf «Freigabe»), der Schlüssel kommt als Secret dazu |
 | 25.12.2026 | Dirk | Version 1.8 (Code 9) zum Verteilen |
@@ -57,16 +63,18 @@ Wir arbeiten zu zweit an der App. Hier steht, wer wann was gemacht hat, das Neue
 ## Signaturschlüssel
 Der Schlüssel und sein Passwort liegen absichtlich nicht im Repository. Zum Ausprobieren braucht es sie nicht, Debug-Versionen signiert Android Studio dann mit einem eigenen Schlüssel. Eine so gebaute App lässt sich aber nicht über die bisherige installieren.
 
-Gemeinsame Versionen werden immer mit dem bisherigen Schlüssel `nacht.jks` signiert, nicht mit einem neuen. Nur so lassen sie sich über die schon installierte App installieren, und Favoriten und Alben bleiben erhalten. Den Schlüssel nur auf sicherem Weg weitergeben, nie über das Repository.
+Seit dem 25.12.2026 gibt es einen neuen Schlüssel. Der alte hat den neuen einmal bestätigt, das steht in `signatur/nachweis.bin` (nur öffentliche Angaben). Mit diesem Nachweis lässt sich die App über jede ältere installieren, Favoriten und Alben bleiben erhalten. Danach nimmt das Handy keine Updates mit dem alten Schlüssel mehr an.
 
-So wird er eingerichtet:
+Gemeinsame Versionen entstehen darum immer über den Ablauf «Freigabe», der den Nachweis mitgibt. Eine Version aus Android Studio enthält ihn nicht und liesse sich nicht über eine mit dem alten Schlüssel installieren. Den Schlüssel nur auf sicherem Weg weitergeben, nie über das Repository.
+
+Wer trotzdem selbst eine Release-Version signieren will, richtet ihn so ein:
 1. `nacht.jks` in den Ordner `app/` legen.
 2. `signatur.properties.beispiel` nach `signatur.properties` kopieren und die Passwörter eintragen.
 
 Git ignoriert beide Dateien. Ohne sie wird die Release-Version nicht signiert.
 
 ### Von GitHub signieren lassen
-Der Ablauf «Freigabe» (`.github/workflows/freigabe.yml`) baut die Version zum Verteilen, signiert sie, vergleicht das Zertifikat mit dem der bisherigen App und legt die APK unter «Releases» ab. Er läuft nur von Hand auf `main` oder mit einem Tag wie `v1.8`, nie bei Pull Requests.
+Der Ablauf «Freigabe» (`.github/workflows/freigabe.yml`) baut die Version zum Verteilen, signiert sie, prüft Zertifikat und Nachweis und legt die APK unter «Releases» ab. Er läuft nur von Hand auf `main` oder mit einem Tag wie `v1.8`, nie bei Pull Requests. Mit dem Häkchen «Probelauf» geht es auf jedem Zweig, die APK liegt dann sieben Tage beim Lauf unter «Artifacts» und nicht unter «Releases».
 
 Einmal einrichten, unter «Settings», «Secrets and variables», «Actions», «New repository secret»:
 1. Schlüssel in die Zwischenablage kopieren, in PowerShell mit dem Pfad zur eigenen Datei: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\Pfad\zu\nacht.jks")) | Set-Clipboard`
@@ -74,7 +82,11 @@ Einmal einrichten, unter «Settings», «Secrets and variables», «Actions», �
 3. Secret `NACHT_PASSWORT` anlegen und das Passwort des Schlüssels einfügen, direkt im Browser und nicht in einem Befehl.
 4. Danach etwas anderes kopieren und bei eingeschaltetem Zwischenablageverlauf (Windows-Taste und V) beide Einträge löschen.
 
+Ob beides stimmt, zeigt «Actions», «Freigabe», «Run workflow» mit dem Häkchen «Nur den Schlüssel prüfen»: Das baut nichts und nennt nur den Fingerabdruck.
+
 GitHub zeigt Secrets nie wieder an, darum bleibt eine eigene Kopie des Schlüssels an einem sicheren Ort nötig. Wer Schreibrecht am Repository hat, kann einen Ablauf schreiben, der die Secrets ausliest.
+
+Wird je wieder ein neuer Schlüssel nötig: Mit `apksigner rotate --in signatur/nachweis.bin` den bisherigen den neuen bestätigen lassen, dann `FINGERABDRUCK` im Ablauf und die Secrets anpassen. Nie einfach nur den Schlüssel tauschen, sonst müssten alle die App deinstallieren.
 
 Neue Version: `versionCode` und `versionName` in `app/build.gradle` erhöhen, in `main` übernehmen, dann «Actions», «Freigabe», «Run workflow».
 
