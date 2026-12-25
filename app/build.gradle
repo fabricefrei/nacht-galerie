@@ -15,8 +15,8 @@ android {
         applicationId 'app.nacht.galerie'
         minSdk 30
         targetSdk 35
-        versionCode 10
-        versionName '1.8.1'
+        versionCode 11
+        versionName '1.8.2'
     }
     // Gleicher Schlüssel für jeden Bau, damit sich neue Versionen über die alte installieren lassen.
     // Er liegt nicht im Repository, siehe LIESMICH.md. Ohne ihn signiert Android Studio Debug-Versionen mit seinem eigenen Schlüssel.
