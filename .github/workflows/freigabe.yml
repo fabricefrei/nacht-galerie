@@ -4,6 +4,15 @@ name: Freigabe
 
 on:
   workflow_dispatch:
+    inputs:
+      nur_schluessel:
+        description: Nur den Schlüssel prüfen, nichts bauen und nichts ablegen
+        type: boolean
+        default: false
+      probe:
+        description: Probelauf auf jedem Zweig, legt nur einen Entwurf ab
+        type: boolean
+        default: false
   push:
     tags: ['v*']
 
@@ -14,12 +23,42 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # Zertifikat der verteilten App (öffentlich). Mit einem anderen Schlüssel liesse sich die App nicht als Update installieren.
-  FINGERABDRUCK: 054a20218d3a6a9ffcee9281ff26d7b789e050cde0eb886086b7df0e3f4ef6fc
+  # Zertifikat, mit dem signiert wird (öffentlich)
+  FINGERABDRUCK: a4d953ddb4c48f58b61e769e44c6e990d33bcaf8d2a4276c28bd24f5cecff2e6
+  # Zertifikat aller Versionen vor dem Schlüsselwechsel. signatur/nachweis.bin belegt, dass es den neuen Schlüssel bestätigt hat.
+  # Nur mit diesem Nachweis lässt sich die App als Update über eine ältere installieren.
+  FINGERABDRUCK_ALT: 054a20218d3a6a9ffcee9281ff26d7b789e050cde0eb886086b7df0e3f4ef6fc
 
 jobs:
+  # Zeigt nur den Fingerabdruck, der ist öffentlich. Meldungen von keytool bleiben aus dem Protokoll.
+  schluessel:
+    if: inputs.nur_schluessel
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Schlüssel prüfen
+        env:
+          NACHT_JKS_BASE64: ${{ secrets.NACHT_JKS_BASE64 }}
+          NACHT_PASSWORT: ${{ secrets.NACHT_PASSWORT }}
+        run: |
+          set -euo pipefail
+          fehler() { echo "::error::$1"; exit 1; }
+          [ -n "$NACHT_JKS_BASE64" ] || fehler "NACHT_JKS_BASE64 fehlt"
+          [ -n "$NACHT_PASSWORT" ] || fehler "NACHT_PASSWORT fehlt"
+          ordner=$(mktemp -d)
+          trap 'rm -rf "$ordner"' EXIT
+          (umask 077; printf %s "$NACHT_JKS_BASE64" | base64 --decode > "$ordner/nacht.jks" 2>/dev/null) || fehler "NACHT_JKS_BASE64 ist kein Base64, vermutlich wurde etwas anderes eingefügt"
+          [ "$(stat -c %s "$ordner/nacht.jks")" -gt 1000 ] || fehler "NACHT_JKS_BASE64 ist zu kurz für einen Schlüssel"
+          ks=(-keystore "$ordner/nacht.jks" -storepass:env NACHT_PASSWORT)
+          keytool -list "${ks[@]}" >/dev/null 2>&1 || fehler "Passwort und Schlüssel passen nicht zusammen, oder die Datei ist kein Schlüssel"
+          keytool -exportcert "${ks[@]}" -alias nacht -file "$ordner/nacht.cer" >/dev/null 2>&1 || fehler "Der Eintrag «nacht» fehlt im Schlüssel"
+          keytool -certreq "${ks[@]}" -alias nacht >/dev/null 2>&1 || fehler "Mit dem Schlüssel lässt sich nicht signieren"
+          f=$(sha256sum "$ordner/nacht.cer" | cut -c1-64)
+          echo "Schlüssel und Passwort passen zusammen. Fingerabdruck: $f" | tee -a "$GITHUB_STEP_SUMMARY"
+
   freigabe:
-    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    if: ${{ !inputs.nur_schluessel && (inputs.probe || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -38,6 +77,7 @@ jobs:
       - name: Version prüfen
         id: version
         env:
+          PROBE: ${{ inputs.probe }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
@@ -46,6 +86,7 @@ jobs:
           if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$v" ]; then
             echo "::error::Der Tag $GITHUB_REF_NAME passt nicht zur Version $v in app/build.gradle"; exit 1
           fi
+          if [ "$PROBE" = true ]; then echo "v=$v" >> "$GITHUB_OUTPUT"; exit 0; fi
           # Ein Tag darf nur auf einen Stand zeigen, der schon in main ist
           git merge-base --is-ancestor HEAD origin/main || { echo "::error::Dieser Stand ist nicht in main"; exit 1; }
           if gh release view "v$v" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
@@ -71,17 +112,24 @@ jobs:
           (umask 077; printf %s "$NACHT_JKS_BASE64" | base64 --decode --ignore-garbage > "$ordner/nacht.jks")
           "$werkzeug/zipalign" -c 4 app/build/outputs/apk/release/app-release-unsigned.apk
           "$werkzeug/apksigner" sign --ks "$ordner/nacht.jks" --ks-key-alias nacht --ks-pass env:NACHT_PASSWORT --key-pass env:NACHT_PASSWORT \
+            --lineage signatur/nachweis.bin --rotation-min-sdk-version 30 --v1-signing-enabled false --v2-signing-enabled false \
             --out "nacht-galerie-$V.apk" app/build/outputs/apk/release/app-release-unsigned.apk
           ist=$("$werkzeug/apksigner" verify --print-certs "nacht-galerie-$V.apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
-          if [ "$ist" != "$FINGERABDRUCK" ]; then
+          kette=$("$werkzeug/apksigner" lineage --in "nacht-galerie-$V.apk" --print-certs | sed -n 's/^Signer #[0-9]* in lineage certificate SHA-256 digest: //p' | tr '\n' ' ')
+          if [ "$ist" != "$FINGERABDRUCK" ] || [ "$kette" != "$FINGERABDRUCK_ALT $FINGERABDRUCK " ]; then
             rm -f "nacht-galerie-$V.apk"
-            echo "::error::Falscher Schlüssel, diese Version liesse sich nicht über die bisherige installieren"; exit 1
+            echo "::error::Falscher Schlüssel oder Nachweis, diese Version liesse sich nicht über die bisherige installieren"; exit 1
           fi
 
       - name: Unter Releases ablegen
         env:
           GH_TOKEN: ${{ github.token }}
           V: ${{ steps.version.outputs.v }}
+          PROBE: ${{ inputs.probe }}
         run: |
+          if [ "$PROBE" = true ]; then
+            gh release create "probe-$V" "nacht-galerie-$V.apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "Probe $V" --notes "Nur zum Testen, danach löschen."
+            exit 0
+          fi
           gh release create "v$V" "nacht-galerie-$V.apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Nacht Galerie $V" --notes "Auf dem Handy öffnen und über die bisherige Version installieren. Was neu ist, steht im Verlauf in LIESMICH.md."
