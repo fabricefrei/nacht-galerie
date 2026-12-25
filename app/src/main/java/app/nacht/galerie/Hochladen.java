@@ -263,7 +263,7 @@ public final class Hochladen extends JobService {
         }
         Immich im = k.immich();
         ContentResolver r = getContentResolver();
-        int fertig = 0;
+        boolean fertig = false;
         int probleme = 0;
         String letzter = null;
         boolean nochmal = false;
@@ -308,7 +308,9 @@ public final class Hochladen extends JobService {
                     synchronized (FERTIG) {
                         FERTIG.put(new JSONArray().put(a.id).put(id));
                     }
-                    fertig++;
+                    fertig = true;
+                    // Gleich zählen: Android kann die App mitten im Hochladen beenden
+                    k.p.edit().putInt("anzahl", k.p.getInt("anzahl", 0) + 1).apply();
                 } catch (Immich.Fehler e) {
                     if (e.code == 401 || e.code == 403) throw e;
                     probleme++;
@@ -333,10 +335,9 @@ public final class Hochladen extends JobService {
             }
         } finally {
             lauf = null;
-            if (fertig > 0) k.p.edit().putInt("anzahl", k.p.getInt("anzahl", 0) + fertig).apply();
         }
         android.content.SharedPreferences.Editor e = k.p.edit();
-        if (!weg || fertig > 0) e.putLong("zuletzt", System.currentTimeMillis());
+        if (!weg || fertig) e.putLong("zuletzt", System.currentTimeMillis());
         if (weg) e.putString("fehler", "Immich ist nicht erreichbar. Der Rest folgt von selbst, sobald die Verbindung wieder steht.");
         else if (probleme > 0) e.putString("fehler", (probleme == 1 ? "Eine Datei wurde" : probleme + " Dateien wurden") + " nicht hochgeladen. " + letzter);
         else e.remove("fehler");

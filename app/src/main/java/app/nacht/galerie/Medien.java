@@ -680,6 +680,8 @@ final class Medien implements MiniServer.Quelle {
             case "einstellen": {
                 android.content.SharedPreferences.Editor e = o.p.edit();
                 if (q.has("hochladen")) {
+                    // Eine Meldung vom letzten Mal sagt nichts mehr über jetzt
+                    e.remove("fehler");
                     e.putBoolean("hochladen", q.getBoolean("hochladen"));
                     if (!o.p.contains("seit")) e.putLong("seit", System.currentTimeMillis() / 1000);
                 }
