@@ -10,6 +10,7 @@ Wir arbeiten zu zweit an der App. Hier steht, wer wann was gemacht hat, das Neue
 
 | Datum | Wer | Was |
 |---|---|---|
+| 25.12.2026 | Dirk | Version 1.8 (Code 9) zum Verteilen |
 | 25.12.2026 | Dirk | Hochladen: Auch nach einem sehr kurzen Upload stehen Zeit und Anzahl gleich richtig in den Einstellungen |
 | 25.12.2026 | Dirk | Hochladen: Nach dem Einschalten steht keine alte Fehlermeldung mehr da, die Gesamtzahl stimmt auch, wenn die App mittendrin geschlossen wird, und «Zuletzt hochgeladen» ändert sich nur, wenn wirklich etwas ankam |
 | 25.12.2026 | Dirk | Karte: Beim Zoomen mit mehreren Griffen lädt sie keine Zwischenstufen mehr, nach dem Antippen eines Stapels ist sie weiterhin sofort scharf |

@@ -61,7 +61,7 @@ final class Medien implements MiniServer.Quelle {
         this.k = k.getApplicationContext();
         this.r = k.getContentResolver();
         this.fenster = fenster;
-        karte = new Kacheln("https://tile.openstreetmap.org", "NachtGalerie/1.7 (private Galerie-App fuer Android)", new File(this.k.getCacheDir(), "karte"));
+        karte = new Kacheln("https://tile.openstreetmap.org", "NachtGalerie/1.8 (private Galerie-App fuer Android)", new File(this.k.getCacheDir(), "karte"));
         new Thread(() -> karte.aufraeumen(120_000_000L), "karte").start();
     }
 
