@@ -52,14 +52,15 @@ mal(ruhig){if(ruhig)this.neu=true;if(this.r)return;this.r=requestAnimationFrame(
    oder unterwegs höchstens alle 220 ms, wenn der gezeichnete Bereich nicht mehr reicht. */
 zeichne(ruhig){const{W,H}=this;if(!W||!H)return;const g=256*2**this.z,x0=this.x*g-W/2,y0=this.y*g-H/2,jetzt=performance.now();let b=this.b;
 const lage=()=>{const s=g/b.g,k=Math.round(this.x-b.x)*g;return[s,(b.x0-b.m)*s-x0+k,(b.y0-b.n)*s-y0]};let noetig=ruhig||this.dreck||!b||b.W!==W||b.H!==H;if(!noetig){const[s,l,o]=lage();noetig=s<.62||s>1.8||l>0||o>0&&y0>-o||l+b.w*s<W||o+b.h*s<H}
-if(noetig){if(ruhig||!b||jetzt-b.t>(this.still?90:220)){this.flaeche(ruhig,W,H,g,x0,y0,jetzt);b=this.b}else if(!this.sp)this.sp=setTimeout(()=>{this.sp=0;this.mal()},(this.still?100:230)-(jetzt-b.t))}
+if(noetig){if(ruhig||!b||jetzt-b.t>(this.still?50:220)){this.flaeche(ruhig,W,H,g,x0,y0,jetzt);b=this.b}else if(!this.sp)this.sp=setTimeout(()=>{this.sp=0;this.mal()},(this.still?60:230)-(jetzt-b.t))}
 const[s,l,o]=lage();this.t.style.transform=`translate(${l}px,${o}px) scale(${s})`;this.marken(g,x0,y0,W,H,b.st)}
 /* Ein Teil vormerken. Geholt wird es in pumpe(), dann gleich dunkel gefärbt. Bis zu 140 Teile bleiben im Speicher.
    r: Reihenfolge, kleiner kommt zuerst. */
 teil(z,i,j,r=0){const N=2**z,k=z+'/'+(((i%N)+N)%N)+'/'+j;let t=this.T.get(k);if(!t){t={k,e:null,ok:false};this.T.set(k,t);this.Q.add(t)}else if(t.weg&&performance.now()-t.weg>15000){this.T.delete(k);return this.teil(z,i,j,r)}t.n=this.lauf;t.r=r;return t}
 hol(t){const e=t.e=new Image,fertig=()=>{t.ok=true;t.e=null;this.aktiv--;this.pumpe()};this.aktiv++;e.fetchPriority='high';e.onload=()=>{const q=document.createElement('canvas');q.width=q.height=256;const x=q.getContext('2d');x.filter='invert(1) hue-rotate(180deg) brightness(.92) contrast(.86) saturate(.7)';x.drawImage(e,0,0,256,256);t.b=q;fertig();this.f.hidden=true;this.dreck=true;this.mal()};e.onerror=()=>{t.weg=performance.now();fertig();if(![...this.T.values()].some(q=>q.b))this.f.hidden=false};e.src='kachel/'+t.k}
-/* Höchstens sechs zugleich. Was wartet und nicht mehr zu sehen ist, wird gar nicht erst geholt. */
-pumpe(){for(const t of this.Q)if(t.n!==this.lauf&&!t.v){this.Q.delete(t);this.T.delete(t.k)}while(this.aktiv<6&&this.Q.size){let a=null;for(const t of this.Q)if(!a||t.r<a.r)a=t;this.Q.delete(a);this.hol(a)}}
+/* Höchstens zehn zugleich: sechs lädt der Browser, der Rest steht bereit, damit bei schon geladenen Teilen keine Pause entsteht.
+   Aus dem Internet holt die App weiterhin höchstens sechs auf einmal. Was wartet und nicht mehr zu sehen ist, wird gar nicht erst geholt. */
+pumpe(){for(const t of this.Q)if(t.n!==this.lauf&&!t.v){this.Q.delete(t);this.T.delete(t.k)}while(this.aktiv<10&&this.Q.size){let a=null;for(const t of this.Q)if(!a||t.r<a.r)a=t;this.Q.delete(a);this.hol(a)}}
 wegT(k){const t=this.T.get(k);if(!t)return;if(t.e){t.e.onload=t.e.onerror=null;t.e.src='';t.e=null;this.aktiv--}if(t.b)t.b.width=t.b.height=0;this.Q.delete(t);this.T.delete(k)}
 /* Stufe der Kartenbilder: Erst ab drei Vierteln die feinere. Das braucht rund ein Drittel weniger Bilder, und die Schrift bleibt grösser. */
 stufe(z){return Math.max(0,Math.min(19,Math.floor(z+.25)))}
