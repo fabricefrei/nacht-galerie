@@ -10,6 +10,7 @@ Wir arbeiten zu zweit an der App. Hier steht, wer wann was gemacht hat, das Neue
 
 | Datum | Wer | Was |
 |---|---|---|
+| 26.12.2026 | Dirk | Lizenz für die App: GPL 3.0. Lizenzhinweise, Bauanleitung und Abschnitt zur Karte für ein öffentliches Repository angepasst. Farbprofile für RAW-Bilder von Fujifilm X-T3, X-T4, X-Pro3 und X100V nach LibRaw 0.22 berichtigt |
 | 25.12.2026 | Dirk | Version 1.9 (Code 16): Bedienung nach Best Practices überarbeitet. Bildinformationen über ein einziges i oder Hochwischen, unten dafür «Album». Editor mit fünf Gruppen (Zuschnitt, Licht, Farbe, Filter, Werkzeuge) ohne Schieben, auch im Querformat. Suche zeigt beim Öffnen nur noch das zuletzt Gesuchte, alles Weitere steckt im Filterknopf. Menü mit drei Punkten statt blauem Plus, geteilt in Aufräumen und Einstellungen. Auswahl mit Anzahl und X oben. Speicherort als Filterknopf, Rückblicke niedriger, Favoriten und Papierkorb oben unter «Alben». Schriftgrösse des Handys gilt auch in der App, Knöpfe mindestens 48 Punkte. Vergrösserte Bilder sind beim Verschieben überall gleich scharf und gleiten beim Loslassen aus. Nach dem Drehen des Handys stimmt die Übersicht wieder. Beim Bearbeiten von Videos sind Schneiden und Farben getrennt, so bleibt mehr vom Video zu sehen, und Anfang, Ende und neue Länge stehen dabei |
 | 25.12.2026 | Dirk | Probelauf der «Freigabe» legt nichts mehr unter «Releases» ab |
 | 25.12.2026 | Dirk | Neuer Signaturschlüssel. Der alte bestätigt ihn einmal (`signatur/nachweis.bin`), darum lässt sich die App ohne Deinstallieren über die bisherige installieren |
@@ -56,7 +57,7 @@ Wir arbeiten zu zweit an der App. Hier steht, wer wann was gemacht hat, das Neue
 | 23.12.2026 | Dirk | Version 1.7 ins Repository übernommen, ohne Signaturschlüssel |
 
 ## App bauen
-1. ZIP entpacken und den Ordner `NachtGalerie` in Android Studio öffnen.
+1. Das Repository klonen oder über «Code», «Download ZIP» laden und den Ordner in Android Studio öffnen.
 2. Warten, bis «Gradle Sync» fertig ist. Fehlende Teile bietet Android Studio zum Laden an.
 3. Handy per USB verbinden und auf «Run» klicken, oder im Menü «Build» die APK erzeugen. Sie liegt danach in `app/build/outputs/apk/debug/`.
 
@@ -110,14 +111,19 @@ Neue Version: `versionCode` und `versionName` in `app/build.gradle` erhöhen, in
 - `assets/collage.js`, `assets/gifwerk.js`: Collage und GIF
 - `MiniServer.java`: gibt der Oberfläche Bilder, nur auf 127.0.0.1 und mit Zufallsschlüssel
 - `assets/`: Oberfläche, Editor und RAW-Decoder. Farbprofile der Kameras stammen aus LibRaw.
-- `assets/lizenzen/`: Hinweise und Lizenztexte zu LibRaw und den Bibliotheken, liegen auch in der APK
+- `assets/lizenzen/`: Lizenz der App, Hinweise und Lizenztexte zu LibRaw und den Bibliotheken, liegen auch in der APK
 
 ## Daten
 - Originale werden nie verändert. Bearbeitungen liegen in «Pictures/Nacht Galerie», bei Serverbildern als neues Bild auf Immich.
 - Der API-Schlüssel liegt im privaten Speicher der App und geht nur an die eingetragene Adresse.
 - Favoriten, Stichworte, Alben aus der App und Bearbeitungswerte sichert die App nach jeder Änderung als JSON-Datei in «Documents/Nacht Galerie», je Tag eine, die letzten sieben bleiben. Unter «Mehr», «Sicherung» lässt sie sich auch anderswo speichern und nach einer Neuinstallation oder auf einem neuen Handy wiederherstellen. Bilder werden dabei an Name, Grösse, Zeit und Immich-Kennung erkannt.
 
-
 ## Karte
+Die Kartenbilder kommen von tile.openstreetmap.org, die Daten von den [OpenStreetMap-Mitwirkenden](https://www.openstreetmap.org/copyright). Die App lädt nur den sichtbaren Ausschnitt, speichert ihn mindestens sieben Tage und nennt die Quelle auf der Karte. Der Dienst wird von Spenden getragen, garantiert nichts und darf Apps sperren, es gelten seine [Nutzungsregeln](https://operations.osmfoundation.org/policies/tiles/). Wer eine eigene Fassung verteilt, gibt ihr in `Medien.java` eine eigene Kennung und trägt dort bei vielen Nutzern einen eigenen Kartenserver ein.
 
-Die Kartenbilder kommen von tile.openstreetmap.org. Die App laedt nur den sichtbaren Ausschnitt, speichert ihn mindestens sieben Tage und nennt die Quelle auf der Karte. Der Dienst ist fuer private Nutzung gedacht. Wer die App verteilt, sollte in `Medien.java` einen eigenen Kartenserver eintragen.
+## Lizenz
+Copyright (C) 2026 Die Mitwirkenden der Nacht-Galerie
+
+Die App ist freie Software unter der [GNU General Public License, Version 3](LICENSE). Wer sie weitergibt, auch verändert, muss den Quelltext unter derselben Lizenz mitgeben und die Urheberhinweise stehen lassen. Sie kommt ohne jede Gewährleistung.
+
+Der RAW-Decoder enthält Teile aus LibRaw (LGPL 2.1), die Bibliotheken stehen unter der Apache License 2.0. Einzelheiten stehen in [HINWEISE.txt](app/src/main/assets/lizenzen/HINWEISE.txt).
