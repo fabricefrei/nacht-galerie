@@ -10,6 +10,7 @@ Wir arbeiten zu zweit an der App. Hier steht, wer wann was gemacht hat, das Neue
 
 | Datum | Wer | Was |
 |---|---|---|
+| 25.12.2026 | Dirk | Karte lädt schneller: grobe Fassung zuerst, dann von der Mitte nach aussen, nichts mehr für Zoomstufen, die nur durchflogen werden, weniger Kartenbilder pro Ausschnitt, ältere Kartenbilder erscheinen sofort |
 | 24.12.2026 | Dirk | Kurve im Bildeditor: Ein Punkt lässt sich auch knapp darüber oder darunter anfassen. Fehlende Buchstaben nach sehr langem Gebrauch im Emulator sind noch nicht behoben |
 | 24.12.2026 | Dirk | Bildeditor gibt jede Zwischenfläche sofort frei. Vorher sammelten sich pro Runde durch alle Werkzeuge über 50 Flächen an, nach etwa acht Runden fehlten Buchstaben in der App |
 | 24.12.2026 | Dirk | Kein Skriptfehler mehr, wenn die Suche sehr schnell nach einem Wechsel auf «Fotos» geöffnet wird |
