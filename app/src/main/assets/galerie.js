@@ -80,8 +80,8 @@ P=lok.concat(fern);for(const[i,p]of PM)if(String(i)[0]==='x')P.push(p);PM=new Ma
 let VERD=[],verdL=false;const GEPR=new Set,sicher=p=>!p.imT||STAND[p.id]?.[0]===p.g&&'i'+STAND[p.id][2]===imK(p);
 async function gleiche(l){const o=new Set;for(let i=0;i<l.length;i+=20){const t=l.slice(i,i+20);const x=new Set(await imTu('verknuepfen',{l:t.map(([p,s,k])=>[p.id,s,k.slice(1)])}));for(const[p,s,k]of t)if(x.has(p.id)){STAND[p.id]=[p.g,s,k.slice(1)];o.add(p)}}return o}
 async function verdAb(){if(verdL||!VERD.length)return;verdL=true;try{const l=VERD.map(([p,z])=>[p,z[13],z[0]]);VERD=[];const g=await gleiche(l);for(const[p,,k]of l)GEPR.add(p.id+k+p.g);if(g.size){listeAlt='';await neuLaden(true)}}catch(e){console.warn(e)}finally{verdL=false}}
-/* Liste vom Server holen, höchstens alle zehn Minuten */
-async function abgleich(zwang){if(!IM.da||!zwang&&Date.now()-abgl<6e5)return;abgl=Date.now();await wegAb();await ersAb();try{await hol('immich/abgleich',{method:'POST'});IM.weg='';alleNochmal();await neuLaden();tagAb(true);nachAbgl()}catch(e){IM.weg=e.message;console.warn(e);if(zwang)toast(e.message)}}
+/* Änderungen vom Server holen, höchstens alle zwei Minuten. Musste es die ganze Liste sein, erst nach zehn wieder. */
+async function abgleich(zwang){if(!IM.da||!zwang&&Date.now()-abgl<12e4)return;abgl=Date.now();await wegAb();await ersAb();try{const r=await hol('immich/abgleich',{method:'POST'});if(r.voll)abgl+=48e4;IM.weg='';alleNochmal();await neuLaden();tagAb(true);nachAbgl()}catch(e){IM.weg=e.message;console.warn(e);if(zwang)toast(e.message)}}
 const imTu=(b,o)=>hol('immich/'+b,{method:'POST',body:JSON.stringify(o||{})});
 /* Neues erst zeigen, wenn nichts mehr darüber liegt */
 let veraltet=false;function nachziehen(){if(veraltet&&!B&&!ED&&!suchAuf&&!$('#st')&&!ZG&&!ZO&&!$('#blatt .sheet')&&document.activeElement?.id!=='albs')zeig(true)}

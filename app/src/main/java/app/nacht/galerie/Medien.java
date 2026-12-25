@@ -615,6 +615,27 @@ final class Medien implements MiniServer.Quelle {
         return ContentUris.parseId(ziel);
     }
 
+    private static final Object ABGLEICH = new Object();
+    private static final long TAG = 86_400_000L;
+
+    /** Liste nachführen. Einmal am Tag kommt sie im WLAN trotzdem ganz, über mobile Daten einmal in der Woche. Sagt, ob es die ganze war. */
+    private boolean abgleich(Konto o, Immich im) throws IOException, JSONException {
+        synchronized (ABGLEICH) {
+            long seit = System.nanoTime();
+            JSONObject merk = new JSONObject(o.p.getString("abgleich", "{}"));
+            long her = System.currentTimeMillis() - merk.optLong("ganz");
+            boolean ganz = !o.liste().exists() || her < 0 || her > (k.getSystemService(android.net.ConnectivityManager.class).isActiveNetworkMetered() ? 7 * TAG : TAG);
+            String neu = im.abgleich(ganz ? "[]" : gemerkt(o.liste(), "[]"), merk, ganz);
+            if (neu != null) o.listeSchreiben(neu, seit);
+            boolean voll = merk.getBoolean("voll");
+            if (voll) merk.put("ganz", System.currentTimeMillis());
+            // Tags ändern den Zeitpunkt eines Bilds nicht, darum auch sie ab und zu ganz holen
+            if (ganz) o.tagVergessen(null);
+            if (o.da()) o.p.edit().putString("abgleich", merk.toString()).apply();
+            return voll;
+        }
+    }
+
     private MiniServer.Antwort immich(String[] t, Map<String, String> f, InputStream inhalt, boolean post) throws Exception {
         Konto o = new Konto(k);
         String was = t[1];
@@ -648,6 +669,7 @@ final class Medien implements MiniServer.Quelle {
                 String a = Immich.adresse(q.getString("adresse"));
                 String s = q.getString("schluessel").trim();
                 int v = o.neu(a, s).testen();
+                o.neuAnfangen();
                 o.p.edit().putString("adresse", a).putString("schluessel", s).putInt("version", v).remove("fehler").apply();
                 break;
             }
@@ -673,12 +695,11 @@ final class Medien implements MiniServer.Quelle {
                 break;
             case "abgleich": {
                 Immich im = o.immich();
-                long seit = System.nanoTime();
-                o.listeSchreiben(im.liste(), seit);
+                boolean voll = abgleich(o, im);
                 im.aufraeumen(400_000_000L);
                 alben(o, im);
                 Offline.nachziehen(k);
-                break;
+                return MiniServer.Antwort.json("{\"voll\":" + voll + "}");
             }
             case "alben": {
                 Immich im = o.immich();
@@ -691,6 +712,7 @@ final class Medien implements MiniServer.Quelle {
                 break;
             case "uebertragen":
                 o.immich().uebertragen(q.getString("alt").substring(1), q.getString("neu").substring(1), false);
+                o.tagVergessen(null);
                 break;
             case "aktiv":
                 o.immich().aktivTu(q);
@@ -728,6 +750,7 @@ final class Medien implements MiniServer.Quelle {
                 // Album, Herz und Freigaben gehen auf die neue Fassung über, erst dann kommt die alte in den Papierkorb
                 String alt = q.getString("alt").substring(1);
                 o.immich().uebertragen(alt, q.getString("neu").substring(1), true);
+                o.tagVergessen(null);
                 o.immich().papierkorb(java.util.Collections.singletonList(alt));
                 o.weg(java.util.Collections.singletonList(alt), 1);
                 break;
@@ -744,11 +767,18 @@ final class Medien implements MiniServer.Quelle {
                 o.herzen(q.getJSONArray("ids"), q.getBoolean("an"));
                 break;
             case "stichworte":
-                return MiniServer.Antwort.json(o.immich().tags());
+                synchronized (ABGLEICH) {
+                    String l = o.immich().tags(new JSONArray(gemerkt(o.tags(), "[]")));
+                    Konto.schreiben(o.tags(), l);
+                    return MiniServer.Antwort.json(l);
+                }
             case "stichwortVon":
                 return MiniServer.Antwort.json(o.immich().tagsVon(kennungen(q)));
             case "stichwortTu":
-                return MiniServer.Antwort.json(o.immich().tagTu(q.getString("tag"), kennungen(q), q.getBoolean("an")));
+                synchronized (ABGLEICH) {
+                    o.tagVergessen(q.getString("tag"));
+                    return MiniServer.Antwort.json(o.immich().tagTu(q.getString("tag"), kennungen(q), q.getBoolean("an")));
+                }
             case "laden":
                 return MiniServer.Antwort.json(new JSONObject().put("id", aufsHandy(o, q)).toString());
             default:

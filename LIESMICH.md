@@ -10,6 +10,7 @@ Wir arbeiten zu zweit an der App. Hier steht, wer wann was gemacht hat, das Neue
 
 | Datum | Wer | Was |
 |---|---|---|
+| 25.12.2026 | Dirk | Abgleich mit Immich holt nur noch Änderungen statt jedes Mal die ganze Liste, dafür bis alle zwei Minuten. Endgültig Gelöschtes erkennt die App an der Anzahl Bilder. Die ganze Liste kommt nur noch, wenn die Anzahl nicht stimmt, sonst einmal am Tag im WLAN. Stichworte ebenso |
 | 25.12.2026 | Dirk | Hochladen sparsamer: Der Merkzettel über hochgeladene Bilder wird je Bild nur um eine Zeile ergänzt statt ganz neu geschrieben, die Anzeige fragt nur noch neu fertige Bilder ab, und ohne erreichbaren Server liest die App keine grossen Dateien mehr für die Prüfsumme |
 | 25.12.2026 | Dirk | Karte wird nach dem Zoomen sofort scharf, ohne kurze Wartezeit |
 | 25.12.2026 | Dirk | Suche: kein technischer Fehlertext mehr, wenn die Bildsuche in Immich ausgeschaltet ist |

@@ -176,6 +176,90 @@ class Immich {
         return v;
     }
 
+    /** Aufbau der Zeilen in zeilen(). Ändert er sich, muss die gemerkte Liste einmal ganz neu kommen. */
+    private static final int FORM = 1;
+    /** Spätester Änderungszeitpunkt aller Bilder, die in dieser Verbindung geliefert wurden. */
+    private long neuste;
+
+    /**
+     * Bringt die gemerkte Liste auf den neusten Stand und gibt sie zurück, oder null, wenn alles gleich blieb.
+     * Geholt wird nur, was sich seit dem letzten Mal geändert hat. Endgültig Gelöschtes meldet Immich so nicht. Darum vergleicht die App
+     * danach die Anzahl Bilder. Passt sie nicht mehr, kommt die ganze Liste neu. merk trägt den Stand von einem Abgleich zum nächsten.
+     */
+    String abgleich(String alt, JSONObject merk, boolean ganz) throws IOException, JSONException {
+        merk.put("voll", false);
+        long seit = merk.optLong("seit");
+        if (!ganz && seit > 0 && merk.optInt("form") == FORM) {
+            try {
+                String neu = aenderungen(alt, merk, seit);
+                if (neu != null) return neu.equals(new JSONArray(alt).toString()) ? null : neu;
+            } catch (Fehler e) {
+                if (e.code == 401 || e.code == 403) throw e;
+                // Eine Version, die das nicht kennt: alles holen
+            }
+        }
+        neuste = 0;
+        String neu = liste();
+        merk.put("voll", true).put("form", FORM).put("seit", 0);
+        try {
+            JSONArray l = new JSONArray(neu);
+            // Immich zählt vielleicht auch, was die App nicht zeigt. Der Unterschied bleibt gleich, solange nichts fehlt.
+            merk.put("mehr", anzahl(false) - zahl(l, false)).put("mehrWeg", anzahl(true) - zahl(l, true)).put("seit", neuste);
+        } catch (Fehler e) {
+            // Ohne Zählung kommt auch das nächste Mal alles
+        }
+        return neu;
+    }
+
+    /** Geändertes einarbeiten. null, wenn die Anzahl danach nicht stimmt. */
+    private String aenderungen(String alt, JSONObject merk, long seit) throws IOException, JSONException {
+        java.util.Map<String, JSONArray> alle = new java.util.LinkedHashMap<>();
+        JSONArray l = new JSONArray(alt);
+        for (int i = 0; i < l.length(); i++) alle.put(l.getJSONArray(i).getString(0), l.getJSONArray(i));
+        neuste = seit;
+        // Etwas Überlappung, falls Immich eine Änderung erst nach einer späteren fertig gespeichert hat
+        JSONObject q = new JSONObject().put("updatedAfter", Instant.ofEpochMilli(seit - 120000).toString()).put("withDeleted", true);
+        seiten(q, b -> {
+            for (int i = 0; i < b.length(); i++) {
+                JSONArray eins = new JSONArray().put(b.getJSONObject(i));
+                StringBuilder o = new StringBuilder("[");
+                zeilen(eins, o, false, false);
+                if (o.length() == 1) zeilen(eins, o, false, true);
+                String id = "i" + b.getJSONObject(i).getString("id");
+                if (o.length() == 1) alle.remove(id);
+                else alle.put(id, new JSONArray(o.append(']').toString()).getJSONArray(0));
+            }
+        });
+        JSONArray neu = new JSONArray(alle.values());
+        if (anzahl(false) - zahl(neu, false) != merk.optInt("mehr")) return null;
+        if (anzahl(true) - zahl(neu, true) != merk.optInt("mehrWeg")) {
+            // Nach 30 Tagen leert Immich den Papierkorb selbst, dafür genügt es, ihn neu zu holen
+            for (java.util.Iterator<JSONArray> i = alle.values().iterator(); i.hasNext(); ) if (i.next().optInt(10) == 1) i.remove();
+            StringBuilder o = new StringBuilder("[");
+            sammeln(o, null, null, true);
+            JSONArray w = new JSONArray(o.append(']').toString());
+            for (int i = 0; i < w.length(); i++) alle.put(w.getJSONArray(i).getString(0), w.getJSONArray(i));
+            neu = new JSONArray(alle.values());
+            merk.put("mehrWeg", anzahl(true) - zahl(neu, true));
+        }
+        merk.put("seit", neuste);
+        return neu.toString();
+    }
+
+    private static int zahl(JSONArray l, boolean weg) throws JSONException {
+        int n = 0;
+        for (int i = 0; i < l.length(); i++) if (l.getJSONArray(i).optInt(10) == 1 == weg) n++;
+        return n;
+    }
+
+    /** Wie viele eigene Bilder Immich in der Zeitleiste oder im Papierkorb zählt. */
+    private int anzahl(boolean weg) throws IOException, JSONException {
+        JSONArray l = new JSONArray(json("GET", "/timeline/buckets?" + (weg ? "isTrashed=true" : "visibility=timeline"), null));
+        int n = 0;
+        for (int i = 0; i < l.length(); i++) n += l.getJSONObject(i).getInt("count");
+        return n;
+    }
+
     /** Alle Fotos und Videos der Zeitleiste und des Papierkorbs, im gleichen Aufbau wie Medien.liste(), dazu Favorit und Prüfsumme. */
     String liste() throws IOException, JSONException {
         StringBuilder o = new StringBuilder("[");
@@ -206,14 +290,24 @@ class Immich {
 
     /** Zeitleiste (feld = null), Papierkorb (weg) oder die Bilder eines Albums oder einer Person seitenweise holen. */
     private void sammeln(StringBuilder o, String feld, String wert, boolean weg) throws IOException, JSONException {
+        JSONObject q = new JSONObject();
+        if (weg) q.put("withDeleted", true).put("trashedAfter", "1970-01-01T00:00:00.000Z");
+        else if (!"albumIds".equals(feld)) q.put("visibility", "timeline");
+        if (feld != null) q.put(feld, new JSONArray().put(wert));
+        seiten(q, l -> zeilen(l, o, feld != null, weg));
+    }
+
+    private interface Seite {
+        void nimm(JSONArray l) throws JSONException;
+    }
+
+    /** Eine Suche seitenweise abholen. */
+    private void seiten(JSONObject grund, Seite ziel) throws IOException, JSONException {
         Object seite = 1;
         String marke = null;
         boolean daten = true;
         for (int runde = 0; runde < 2000; runde++) {
-            JSONObject q = new JSONObject().put("size", 1000);
-            if (weg) q.put("withDeleted", true).put("trashedAfter", "1970-01-01T00:00:00.000Z");
-            else if (!"albumIds".equals(feld)) q.put("visibility", "timeline");
-            if (feld != null) q.put(feld, new JSONArray().put(wert));
+            JSONObject q = new JSONObject(grund.toString()).put("size", 1000);
             if (daten) q.put("withExif", true);
             if (marke != null) q.put("cursor", marke);
             else q.put("page", seite);
@@ -226,7 +320,9 @@ class Immich {
                 daten = false;
                 continue;
             }
-            zeilen(a.getJSONArray("items"), o, feld != null, weg);
+            JSONArray l = a.getJSONArray("items");
+            for (int i = 0; i < l.length(); i++) neuste = Math.max(neuste, zeit(l.getJSONObject(i).optString("updatedAt")));
+            ziel.nimm(l);
             String n = a.isNull("nextPage") ? "" : a.optString("nextPage", "");
             String m = a.isNull("nextCursor") ? "" : a.optString("nextCursor", "");
             if (!n.isEmpty() && marke == null) seite = Integer.parseInt(n);
@@ -751,12 +847,42 @@ class Immich {
         json("PUT", "/assets", ids(l).put("isFavorite", an));
     }
 
-    /** Alle Tags mit ihren Bildern: [{v:"Ferien/Meer", a:[Kennungen]}]. Bricht bei jedem Fehler ganz ab, damit nichts als entfernt gilt, was nur fehlt. */
-    String tags() throws IOException, JSONException {
+    /**
+     * Alle Tags mit ihren Bildern: [{v:"Ferien/Meer", a:[Kennungen]}]. Bricht bei jedem Fehler ganz ab, damit nichts als entfernt gilt, was nur fehlt.
+     * alt ist die letzte Antwort. Zählt Immich bei einem Tag und seinen Unterebenen je Monat noch gleich viele Bilder (z), gilt sie weiter.
+     */
+    String tags(JSONArray alt) throws IOException, JSONException {
+        java.util.Map<String, JSONObject> war = new java.util.HashMap<>();
+        for (int i = 0; i < alt.length(); i++) war.put(alt.getJSONObject(i).getString("id"), alt.getJSONObject(i));
         JSONArray l = new JSONArray(json("GET", "/tags", null));
+        java.util.Map<String, String> zahlen = new java.util.TreeMap<>();
+        for (int i = 0; i < l.length(); i++) {
+            JSONObject t = l.getJSONObject(i);
+            String z;
+            try {
+                z = json("GET", "/timeline/buckets?visibility=timeline&tagId=" + id(t.getString("id")), null);
+            } catch (Fehler e) {
+                if (e.code == 401) throw e;
+                z = "";
+            }
+            zahlen.put(t.getString("value"), z);
+        }
         JSONArray o = new JSONArray();
         for (int i = 0; i < l.length(); i++) {
             JSONObject t = l.getJSONObject(i);
+            String wert = t.getString("value");
+            StringBuilder zahl = new StringBuilder();
+            boolean kennt = true;
+            for (java.util.Map.Entry<String, String> z : zahlen.entrySet()) {
+                if (!z.getKey().equals(wert) && !z.getKey().startsWith(wert + "/")) continue;
+                kennt &= !z.getValue().isEmpty();
+                zahl.append(z.getKey()).append(z.getValue());
+            }
+            JSONObject v = war.get(t.getString("id"));
+            if (kennt && v != null && zahl.toString().equals(v.optString("z"))) {
+                o.put(v);
+                continue;
+            }
             JSONArray a = new JSONArray();
             int seite = 1;
             String marke = null;
@@ -774,7 +900,7 @@ class Immich {
                 else if (!m.isEmpty()) marke = m;
                 else break;
             }
-            o.put(new JSONObject().put("v", t.getString("value")).put("a", a));
+            o.put(new JSONObject().put("id", t.getString("id")).put("v", wert).put("a", a).put("z", zahl.toString()));
         }
         return o.toString();
     }

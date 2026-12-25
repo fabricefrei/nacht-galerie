@@ -110,6 +110,35 @@ final class Konto {
         return new File(k.getFilesDir(), "immich-personen.json");
     }
 
+    /** Zuletzt geholte Tags mit ihren Bildern, siehe Immich.tags(). */
+    File tags() {
+        return new File(k.getFilesDir(), "immich-tags.json");
+    }
+
+    /** Ein Tag und die darüber beim nächsten Mal ganz holen, weil die App selbst etwas daran ändert. null: alle. */
+    void tagVergessen(String wert) throws IOException, JSONException {
+        synchronized (SPERRE) {
+            if (wert == null) tags().delete();
+            if (!tags().exists()) return;
+            JSONArray l;
+            try (InputStream in = new FileInputStream(tags())) {
+                l = new JSONArray(Immich.text(in));
+            }
+            JSONArray neu = new JSONArray();
+            for (int i = 0; i < l.length(); i++) {
+                String v = l.getJSONObject(i).getString("v");
+                if (!wert.equals(v) && !wert.startsWith(v + "/")) neu.put(l.getJSONObject(i));
+            }
+            schreiben(tags(), neu.toString());
+        }
+    }
+
+    /** Alles für den Abgleich Gemerkte verwerfen, der nächste holt die ganze Liste. */
+    void neuAnfangen() {
+        p.edit().remove("abgleich").apply();
+        tags().delete();
+    }
+
     /** Gemerkter Inhalt eines Albums. Der Name kommt aus der Oberfläche, darum streng geprüft. */
     File album(String id) throws IOException {
         if (id == null || !id.matches("[0-9a-fA-F-]{36}")) throw new IOException("Dieses Album gibt es nicht");
@@ -189,6 +218,7 @@ final class Konto {
             File[] a = k.getFilesDir().listFiles((d, n) -> n.startsWith("immich-alb"));
             if (a != null) for (File f : a) f.delete();
             personen().delete();
+            tags().delete();
             stapel().delete();
             Offline.vergessen(k);
             new File(k.getFilesDir(), "immich-stand.json").delete();
