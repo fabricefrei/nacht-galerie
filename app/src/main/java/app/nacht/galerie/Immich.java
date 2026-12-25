@@ -79,6 +79,8 @@ class Immich {
                 || e instanceof javax.net.ssl.SSLException || e instanceof java.net.ProtocolException
                 || e instanceof IOException && Pattern.compile("unexpected end of stream|okhttp", Pattern.CASE_INSENSITIVE).matcher(t).find())
             return "Immich ist gerade nicht erreichbar";
+        // Zum Beispiel die Anmeldeseite eines Vorschalt-Servers statt einer Antwort von Immich
+        if (e instanceof JSONException) return "Die Antwort war nicht lesbar";
         return e instanceof IOException && e.getMessage() != null ? t : String.valueOf(e);
     }
 

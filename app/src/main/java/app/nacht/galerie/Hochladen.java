@@ -232,7 +232,7 @@ public final class Hochladen extends JobService {
                     nochmal = laufen() && p.getJobId() != REGEL;
                 }
             } catch (IOException | JSONException | RuntimeException e) {
-                new Konto(this).p.edit().putString("fehler", String.valueOf(e.getMessage())).apply();
+                new Konto(this).p.edit().putString("fehler", Immich.klartext(e)).apply();
                 nochmal = p.getJobId() != REGEL;
             }
             if (!stopp) {
@@ -304,7 +304,7 @@ public final class Hochladen extends JobService {
                 } catch (Immich.Fehler e) {
                     if (e.code == 401 || e.code == 403) throw e;
                     probleme++;
-                    letzter = e.getMessage();
+                    letzter = Immich.klartext(e);
                 } catch (java.io.FileNotFoundException | SecurityException e) {
                     probleme++;
                     letzter = "Eine Datei war nicht lesbar";

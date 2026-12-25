@@ -763,7 +763,7 @@ final class Medien implements MiniServer.Quelle {
         try {
             a = im.alben();
         } catch (Immich.Fehler e) {
-            a = new JSONObject().put("fehler", e.getMessage());
+            a = new JSONObject().put("fehler", Immich.klartext(e));
         }
         Konto.schreiben(o.alben(), a.toString());
         return a;
