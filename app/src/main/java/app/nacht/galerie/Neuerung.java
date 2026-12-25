@@ -28,12 +28,12 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 /**
- * Neue Versionen der App. Sie kommen aus den Releases auf GitHub, solange das Repo öffentlich ist, oder von einem
- * Projekte-Dashboard, dessen Adresse eingetragen ist. Es gibt die APK auch aus einem privaten Repo weiter.
- * Was neu ist und ob die Version wirklich neuer ist, liest die App aus der geladenen Datei selbst (rund 2 MB).
+ * Neue Versionen der App aus den Releases auf GitHub. Was neu ist und ob die Version wirklich neuer ist, liest die App
+ * aus der geladenen Datei selbst (rund 2 MB). Bei einem privaten Repo gibt GitHub nichts heraus.
  */
 final class Neuerung {
     private static final Object SPERRE = new Object();
+    /** Die einzige Stelle mit der Adresse des Repos. */
     private static final String REPO = "fabricefrei/nacht-galerie";
     private static final String GITHUB = "https://api.github.com";
     private static final long GRENZE = 200_000_000L;
@@ -73,7 +73,7 @@ final class Neuerung {
     /** Wartet nicht auf eine laufende Suche, sonst stünde die Oberfläche so lange still. */
     String stand() throws IOException, JSONException {
         PackageInfo ich = eigene(0);
-        JSONObject o = new JSONObject().put("adresse", p.getString("adresse", "")).put("v", ich.versionName).put("zeit", p.getLong("zeit", 0))
+        JSONObject o = new JSONObject().put("v", ich.versionName).put("zeit", p.getLong("zeit", 0))
                 .put("darf", k.getPackageManager().canRequestPackageInstalls());
         if (p.getLong("code", 0) <= ich.getLongVersionCode()) datei().delete();
         else if (datei().exists()) {
@@ -83,24 +83,10 @@ final class Neuerung {
         return o.toString();
     }
 
-    /** Merkt sich die Adresse erst, wenn dort wirklich ein Dashboard mit dieser App antwortet. Leer: wieder GitHub. */
-    void adresse(String a) throws IOException, JSONException {
-        synchronized (SPERRE) {
-            a = a.trim().replaceAll("/+$", "");
-            if (!a.isEmpty() && !a.matches("(?i)https?://.*")) a = "https://" + a;
-            if (!a.isEmpty()) suchen(a);
-            p.edit().putString("adresse", a).apply();
-        }
-    }
-
     void pruefen() throws IOException, JSONException {
         synchronized (SPERRE) {
-            suchen(p.getString("adresse", ""));
+            suchen();
         }
-    }
-
-    boolean hatAdresse() {
-        return !p.getString("adresse", "").isEmpty();
     }
 
     void spaeter() {
@@ -112,9 +98,9 @@ final class Neuerung {
         return androidx.core.content.FileProvider.getUriForFile(k, k.getPackageName() + ".teilen", datei());
     }
 
-    private void suchen(String a) throws IOException, JSONException {
+    private void suchen() throws IOException, JSONException {
         // [Adresse der APK, woran sie wiederzuerkennen ist], oder null, wenn die neueste schon läuft
-        String[] apk = a.isEmpty() ? github() : dashboard(a);
+        String[] apk = github();
         long ich = eigene(0).getLongVersionCode();
         // Dieselbe APK wie beim letzten Mal: nur neu laden, wenn sie gebraucht wird und Android den Zwischenspeicher geleert hat
         if (apk != null && (!apk[1].equals(p.getString("marke", "")) || p.getLong("code", 0) > ich && !datei().exists())) uebernehmen(apk[0], apk[1], ich);
@@ -135,23 +121,6 @@ final class Neuerung {
             if (d.getString("name").endsWith(".apk")) return new String[]{d.getString("browser_download_url"), "github-" + d.getLong("id")};
         }
         throw new Immich.Fehler(404, "Auf GitHub liegt keine öffentliche Version");
-    }
-
-    private static String[] dashboard(String a) throws IOException {
-        try {
-            JSONArray l = new JSONObject(holen(a + "/api/state")).getJSONArray("projects");
-            for (int i = 0; i < l.length(); i++) {
-                JSONObject q = l.getJSONObject(i);
-                if (!q.optString("repo").matches("(?i)https://github\\.com/" + REPO + "(\\.git)?/?")) continue;
-                JSONObject apk = q.optJSONObject("apk");
-                if (apk == null) throw new Immich.Fehler(404, "Im Dashboard liegt noch keine Version der Nacht Galerie");
-                String weg = apk.getString("href");
-                return new String[]{weg.matches("(?i)https?://.*") ? weg : a + "/" + weg.replaceFirst("^/+", ""), apk.optLong("at") + "-" + apk.optLong("size") + "-" + weg};
-            }
-        } catch (JSONException e) {
-            throw new Immich.Fehler(502, "Unter dieser Adresse antwortet kein Projekte-Dashboard");
-        }
-        throw new Immich.Fehler(404, "Die Nacht Galerie steht nicht in diesem Dashboard");
     }
 
     private void uebernehmen(String von, String marke, long ich) throws IOException {
@@ -219,8 +188,8 @@ final class Neuerung {
         HttpURLConnection c;
         try {
             c = (HttpURLConnection) new URL(wo).openConnection();
-        } catch (java.net.MalformedURLException | ClassCastException e) {
-            throw new Immich.Fehler(400, "Das ist keine gültige Adresse");
+        } catch (ClassCastException e) {
+            throw new IOException(e);
         }
         c.setConnectTimeout(8000);
         c.setReadTimeout(30000);
@@ -229,7 +198,7 @@ final class Neuerung {
         int code = c.getResponseCode();
         if (code != 200) {
             c.disconnect();
-            throw new Immich.Fehler(code, code == 404 ? "Unter dieser Adresse ist nichts zu finden" : "Die neue Version lässt sich gerade nicht laden (" + code + ")");
+            throw new Immich.Fehler(code, "Die neue Version lässt sich gerade nicht laden (" + code + ")");
         }
         return c;
     }
@@ -244,8 +213,7 @@ final class Neuerung {
         }
     }
 
-    static String klartext(Exception e, boolean dashboard) {
-        if (e instanceof Immich.Fehler || !(e instanceof IOException)) return Immich.klartext(e);
-        return dashboard ? "Das Dashboard ist nicht erreichbar. Ist Tailscale eingeschaltet?" : "Keine Verbindung zu GitHub";
+    static String klartext(Exception e) {
+        return e instanceof Immich.Fehler || !(e instanceof IOException) ? Immich.klartext(e) : "Keine Verbindung zu GitHub";
     }
 }

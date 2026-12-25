@@ -135,15 +135,14 @@ final class Medien implements MiniServer.Quelle {
         Neuerung n = new Neuerung(k);
         try {
             if (q != null) {
-                if (was.equals("adresse")) n.adresse(q.getString("adresse"));
-                else if (was.equals("pruefen")) n.pruefen();
+                if (was.equals("pruefen")) n.pruefen();
                 else if (was.equals("spaeter")) n.spaeter();
                 else if (was.equals("installieren")) fenster.anfrage("installieren", java.util.Collections.singletonList(n.uri()));
                 else return null;
             }
             return MiniServer.Antwort.json(n.stand());
         } catch (IOException | JSONException | RuntimeException e) {
-            return MiniServer.Antwort.fehler(502, Neuerung.klartext(e, was.equals("adresse") || n.hatAdresse()));
+            return MiniServer.Antwort.fehler(502, Neuerung.klartext(e));
         }
     }
 
