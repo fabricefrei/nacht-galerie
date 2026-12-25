@@ -1,0 +1,34 @@
+Nacht Galerie: Hinweise zu Teilen von anderen
+
+Diese Hinweise gelten nur für die genannten Teile. Für die App selbst ist damit keine Lizenz festgelegt.
+
+
+RAW-Decoder (assets/rawdecoder.js)
+Die Farbprofile der Kameras und die Tabellen zum Entpacken von Nikon-Dateien stammen aus LibRaw. Der Teil für Fujifilm-Dateien folgt LibRaw eng.
+Sie wurden dafür nach JavaScript übertragen und gekürzt.
+
+LibRaw: Raw images processing library
+Copyright (C) 2008-2026 LibRaw LLC (http://www.libraw.org, info@libraw.org)
+LibRaw uses code from dcraw.c -- Dave Coffin's raw photo decoder,
+dcraw.c is copyright 1997-2018 by Dave Coffin.
+
+LibRaw steht wahlweise unter der GNU Lesser General Public License 2.1 oder der Common Development and Distribution License 1.0.
+Hier wird es unter der LGPL 2.1 verwendet, der Text steht in LGPL-2.1.txt. Der Quelltext dieser Teile ist die Datei rawdecoder.js selbst.
+LibRaw im Original: https://github.com/LibRaw/LibRaw
+
+
+Bibliotheken in der App
+Alle stehen unter der Apache License 2.0, der Text steht in Apache-2.0.txt. Sie sind unverändert, beim Bauen fällt nur Ungenutztes weg.
+
+- AndroidX Media3 1.8.1 (androidx.media3). Copyright The Android Open Source Project
+- AndroidX: annotation, arch.core, collection, concurrent, core, exifinterface, interpolator, lifecycle, profileinstaller, startup, tracing, versionedparcelable. Copyright The Android Open Source Project
+- Kotlin 1.8.22 (kotlin-stdlib), kotlinx.coroutines 1.6.4 und JetBrains Annotations 13.0. Copyright JetBrains s.r.o. and contributors
+- Guava 33.3.1 mit failureaccess und listenablefuture. Copyright The Guava Authors
+
+
+Nur zum Bauen, nicht in der App
+- Gradle-Wrapper (gradlew, gradlew.bat, gradle/wrapper). Copyright the original authors, Apache License 2.0
+
+
+Karte
+Kartendaten: Copyright OpenStreetMap-Mitwirkende, Open Database License, https://www.openstreetmap.org/copyright

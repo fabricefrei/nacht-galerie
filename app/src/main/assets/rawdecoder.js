@@ -1,4 +1,4 @@
-/* RAW-Decoder: läuft in einem Worker. KAM: Farbprofile (XYZ nach Kamera, mal 10000), Quelle LibRaw. */
+/* RAW-Decoder: läuft in einem Worker. KAM: Farbprofile (XYZ nach Kamera, mal 10000), Quelle LibRaw (LGPL 2.1), siehe lizenzen/HINWEISE.txt. */
 window.KAM={"sony":[["DSC-R1",8512,-2641,-694,-8042,15670,2526,-1821,2117,7414],
 ["DSC-V3",7511,-2571,-692,-7894,15088,3060,-948,1111,8128],
 ["DSC-HX9",13076,-5686,-1481,-4027,12851,1251,-167,725,4937],

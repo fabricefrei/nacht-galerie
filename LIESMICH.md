@@ -10,6 +10,7 @@ Wir arbeiten zu zweit an der App. Hier steht, wer wann was gemacht hat, das Neue
 
 | Datum | Wer | Was |
 |---|---|---|
+| 25.12.2026 | Dirk | Lizenzhinweise und Lizenztexte für LibRaw, Media3, AndroidX, Kotlin, Guava und den Gradle-Wrapper ergänzt |
 | 25.12.2026 | Dirk | GitHub kann die Version zum Verteilen bauen und signieren (Ablauf «Freigabe»), der Schlüssel kommt als Secret dazu |
 | 25.12.2026 | Dirk | Version 1.8 (Code 9) zum Verteilen |
 | 25.12.2026 | Dirk | Hochladen: Auch nach einem sehr kurzen Upload stehen Zeit und Anzahl gleich richtig in den Einstellungen |
@@ -97,6 +98,7 @@ Neue Version: `versionCode` und `versionName` in `app/build.gradle` erhöhen, in
 - `assets/collage.js`, `assets/gifwerk.js`: Collage und GIF
 - `MiniServer.java`: gibt der Oberfläche Bilder, nur auf 127.0.0.1 und mit Zufallsschlüssel
 - `assets/`: Oberfläche, Editor und RAW-Decoder. Farbprofile der Kameras stammen aus LibRaw.
+- `assets/lizenzen/`: Hinweise und Lizenztexte zu LibRaw und den Bibliotheken, liegen auch in der APK
 
 ## Daten
 - Originale werden nie verändert. Bearbeitungen liegen in «Pictures/Nacht Galerie», bei Serverbildern als neues Bild auf Immich.
