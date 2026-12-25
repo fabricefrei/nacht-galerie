@@ -15,7 +15,7 @@ android {
         applicationId 'app.nacht.galerie'
         minSdk 30
         targetSdk 35
-        versionCode 14
+        versionCode 15
         versionName '1.9'
     }
     // Gleicher Schlüssel für jeden Bau, damit sich neue Versionen über die alte installieren lassen.

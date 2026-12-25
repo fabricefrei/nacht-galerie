@@ -9,7 +9,7 @@ const neuL=()=>{const s=Date.now()/1000-30*86400;return alle().filter(p=>p.neu>s
 
 /* ---- Liste von Treffern als eigene Seite. Zurück führt genau dorthin, wo sie herkam. ---- */
 let LI=null;
-function zeigListe(t,l,hin){const v=suchAuf?$('.deck'):$('#haupt .view');LI={t,l,hin,ret:{tab:S.tab,alb:S.alb,li:LI&&S.alb==='liste'?LI:null,y:v?.scrollTop||0,such:suchAuf,b:B?{v:B.v,p:B.l[B.i]}:null}};if(KA.an&&!KA.tab)karZu();B=null;Z=null;$('#ebene').innerHTML='';suchAuf=false;S.wahl=null;S.tab='album';S.alb='liste';RICHT=1;zeig()}
+function zeigListe(t,l,hin){const v=suchAuf?$('.deck'):$('#haupt .view');LI={t,l,hin,ret:{tab:S.tab,alb:S.alb,li:LI&&S.alb==='liste'?LI:null,y:v?.scrollTop||0,such:suchAuf,b:B?{v:B.v,p:B.l[B.i]}:null}};if(KA.an&&!KA.tab)karZu();B=null;zoomLeer();$('#ebene').innerHTML='';suchAuf=false;S.wahl=null;S.tab='album';S.alb='liste';RICHT=1;zeig()}
 const liV=()=>{liste=LI.l.filter(p=>!p.weg);return`<header class="kopf">${knopf('albzu','zur','Zurück')}<h1 class="kl2">${esc(LI.t)}</h1><div>${kopfK(true)}</div></header>${LI.hin?`<p class="hin">${esc(LI.hin)}</p>`:''}${liste.length?gitter(liste,sp()):'<p class="leer">Nichts gefunden.</p>'}`};
 function liZu(){const r=LI.ret;LI=r.li;S.wahl=null;S.tab=r.tab;S.alb=r.alb;RICHT=-1;zeig();const v=$('#haupt .view');if(r.such)suche(true);else{v.scrollTop=r.y;beob(v)}if(r.b){const l=r.b.v.filter(p=>!p.weg),i=l.indexOf(r.b.p);if(l.length)betr(l,Math.max(0,i))}}
 
