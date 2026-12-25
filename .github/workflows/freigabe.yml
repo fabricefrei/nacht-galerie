@@ -4,6 +4,11 @@ name: Freigabe
 
 on:
   workflow_dispatch:
+    inputs:
+      nur_schluessel:
+        description: Nur den Schlüssel prüfen, nichts bauen und nichts ablegen
+        type: boolean
+        default: false
   push:
     tags: ['v*']
 
@@ -18,8 +23,35 @@ env:
   FINGERABDRUCK: 054a20218d3a6a9ffcee9281ff26d7b789e050cde0eb886086b7df0e3f4ef6fc
 
 jobs:
+  # Zeigt nur den Fingerabdruck, der ist öffentlich. Meldungen von keytool bleiben aus dem Protokoll.
+  schluessel:
+    if: inputs.nur_schluessel
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Schlüssel prüfen
+        env:
+          NACHT_JKS_BASE64: ${{ secrets.NACHT_JKS_BASE64 }}
+          NACHT_PASSWORT: ${{ secrets.NACHT_PASSWORT }}
+        run: |
+          set -euo pipefail
+          fehler() { echo "::error::$1"; exit 1; }
+          [ -n "$NACHT_JKS_BASE64" ] || fehler "NACHT_JKS_BASE64 fehlt"
+          [ -n "$NACHT_PASSWORT" ] || fehler "NACHT_PASSWORT fehlt"
+          ordner=$(mktemp -d)
+          trap 'rm -rf "$ordner"' EXIT
+          (umask 077; printf %s "$NACHT_JKS_BASE64" | base64 --decode > "$ordner/nacht.jks" 2>/dev/null) || fehler "NACHT_JKS_BASE64 ist kein Base64, vermutlich wurde etwas anderes eingefügt"
+          [ "$(stat -c %s "$ordner/nacht.jks")" -gt 1000 ] || fehler "NACHT_JKS_BASE64 ist zu kurz für einen Schlüssel"
+          ks=(-keystore "$ordner/nacht.jks" -storepass:env NACHT_PASSWORT)
+          keytool -list "${ks[@]}" >/dev/null 2>&1 || fehler "Passwort und Schlüssel passen nicht zusammen, oder die Datei ist kein Schlüssel"
+          keytool -exportcert "${ks[@]}" -alias nacht -file "$ordner/nacht.cer" >/dev/null 2>&1 || fehler "Der Eintrag «nacht» fehlt im Schlüssel"
+          keytool -certreq "${ks[@]}" -alias nacht >/dev/null 2>&1 || fehler "Mit dem Schlüssel lässt sich nicht signieren"
+          f=$(sha256sum "$ordner/nacht.cer" | cut -c1-64)
+          echo "Schlüssel und Passwort passen zusammen. Fingerabdruck: $f" | tee -a "$GITHUB_STEP_SUMMARY"
+
   freigabe:
-    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    if: ${{ !inputs.nur_schluessel && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:

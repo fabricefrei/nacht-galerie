@@ -10,6 +10,7 @@ Wir arbeiten zu zweit an der App. Hier steht, wer wann was gemacht hat, das Neue
 
 | Datum | Wer | Was |
 |---|---|---|
+| 25.12.2026 | Dirk | Ablauf «Freigabe» kann nur den Schlüssel prüfen, ohne etwas zu bauen |
 | 25.12.2026 | Dirk | Version 1.8.2 (Code 11): Beim Zoomen im Raster bleibt das Bild unter den Fingern sichtbar, die Liste springt nicht mehr an eine andere Stelle |
 | 25.12.2026 | Dirk | Version 1.8.1 (Code 10), nach dem Ausprobieren auf dem Handy: Zoomen im Raster vergrössert nur die Fotos. Antippen zeigt die Leisten auch im vergrösserten Foto. Werkzeugleiste im Editor lässt sich verschieben. Beim ersten Löschen bietet die App an, künftig nicht mehr nachzufragen |
 | 25.12.2026 | Dirk | Lizenzhinweise und Lizenztexte für LibRaw, Media3, AndroidX, Kotlin, Guava und den Gradle-Wrapper ergänzt |
@@ -75,6 +76,8 @@ Einmal einrichten, unter «Settings», «Secrets and variables», «Actions», �
 2. Secret `NACHT_JKS_BASE64` anlegen und einfügen.
 3. Secret `NACHT_PASSWORT` anlegen und das Passwort des Schlüssels einfügen, direkt im Browser und nicht in einem Befehl.
 4. Danach etwas anderes kopieren und bei eingeschaltetem Zwischenablageverlauf (Windows-Taste und V) beide Einträge löschen.
+
+Ob beides stimmt, zeigt «Actions», «Freigabe», «Run workflow» mit dem Häkchen «Nur den Schlüssel prüfen»: Das baut nichts und nennt nur den Fingerabdruck.
 
 GitHub zeigt Secrets nie wieder an, darum bleibt eine eigene Kopie des Schlüssels an einem sicheren Ort nötig. Wer Schreibrecht am Repository hat, kann einen Ablauf schreiben, der die Secrets ausliest.
 
