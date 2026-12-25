@@ -177,9 +177,10 @@ html.hdr,html.hdr body,#app.hdr,.hdr #v .grund{background:none!important}.hdr #h
 .pk{position:relative;flex:none;display:grid;place-items:center;height:48px;margin-bottom:-4px}.pk button{position:absolute;left:6px;top:0;width:48px;height:48px;display:grid;place-items:center}.pk b{font-weight:600;font-size:calc(16px*var(--k,1))}
 #pan.su{height:248px}#pan.ho.su{height:calc(120px + clamp(130px,26vh,236px))}#pan.mh.su{height:322px}#pan.mm.su{height:262px}.zl.voll{gap:0;padding:0 6px}.zl.voll .kn{flex:1 1 0;width:auto;min-width:64px}
 .wzg{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 14px}.wzg button{display:flex;align-items:center;gap:12px;min-height:76px;padding:8px 16px;border-radius:20px;background:#242427;text-align:left;font-size:calc(15px*var(--k,1));font-weight:600}.wzg svg{flex:none}.wzg .ge svg{color:#6CB4FF}
-svg{flex:none}.kopf .kl2{flex:1 1 100px;font-size:calc(26px*var(--k,1))}.kopf>div:last-child{margin-left:auto}.sfeld input{text-overflow:ellipsis}.filu .pill{padding:0 12px;white-space:normal;line-height:1.15}
+svg{flex:none}.kopf .kl2{flex:1 1 88px;font-size:calc(26px*var(--k,1))}.kopf>div:last-child{margin-left:auto}.sfeld input{text-overflow:ellipsis}.chips:empty{display:none}.filu .pill{padding:0 12px;white-space:normal;line-height:1.15}
 /* Quer liegt die Bedienung des Editors rechts neben dem Bild */
-@media(orientation:landscape) and (max-height:560px){#edi:not([hidden]){display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr) 384px;padding:0 var(--rr) 0 var(--rl)}.eo{grid-area:1/1}#bue{grid-area:2/1/4/2}#edi #pan{grid-area:1/2/3/3;align-self:end;max-height:100%;overflow-y:auto;padding-top:var(--ro);box-sizing:content-box}#edi #pan.mh,#edi #pan.ho,#edi #pan.mm{height:auto;justify-content:flex-start;padding-bottom:8px;box-sizing:border-box}.et{grid-area:3/2}}
+@media(orientation:landscape) and (max-height:560px){#edi:not([hidden]){display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr) 384px;padding:0 var(--rr) 0 var(--rl)}.eo{grid-area:1/1}#bue{grid-area:2/1/4/2}#edi #pan{grid-area:1/2/3/3;align-self:end;max-height:100%;overflow-y:auto;padding-top:var(--ro);box-sizing:content-box}#edi #pan.mh,#edi #pan.ho,#edi #pan.mm{height:auto;justify-content:flex-start;padding-bottom:8px;box-sizing:border-box}.et{grid-area:3/2}
+/* Quer ist wenig Höhe da: ohne Bilderstreifen bleibt mehr vom Bild frei */#streif{display:none}.un{padding:26px 0 8px}.ob{padding-bottom:24px}}
 @media(prefers-reduced-motion:reduce){img.n:not(.da){opacity:1}}
 </style>
 </head>

@@ -43,7 +43,7 @@ function diaGeh(n){if(DIA.l.length===1&&!DIA.l[0].vid)return;DIA.i=(DIA.i+n+DIA.
 /* Ein Video, das beim Entfernen noch läuft, kann den Bildschirm wach halten */
 const vidStill=e=>{for(const v of e?.querySelectorAll('video')||[]){v.onended=v.ontimeupdate=v.onerror=v.onloadeddata=null;v.pause();v.removeAttribute('src');v.load()}};
 function diaZu(){vidStill($('#dia'));clearTimeout(DIA.w);clearTimeout(DIA.kt);tu('schlaf');geist($('#dia'),[{opacity:1},{opacity:0}],220);$('#ebene').innerHTML='';const dt=DIA.dt;DIA={dt}}
-Object.assign(A,{diaan(){diaAuf(liste)},diazu:diaZu,diat(){if($('#dia').classList.contains('ruhe'))diaRuhe();else if(!DIA.halt)$('#dia').classList.add('ruhe')},diav(){diaGeh(1);diaRuhe()},diaz(){diaGeh(-1);diaRuhe()},
+Object.assign(A,{diaan(){if($('#blatt .sheet'))zuBl();diaAuf(liste)},diazu:diaZu,diat(){if($('#dia').classList.contains('ruhe'))diaRuhe();else if(!DIA.halt)$('#dia').classList.add('ruhe')},diav(){diaGeh(1);diaRuhe()},diaz(){diaGeh(-1);diaRuhe()},
 diap(){DIA.halt=!DIA.halt;const v=$('#dia .ds:not(.alt) video');if(v)DIA.halt?v.pause():v.play().catch(()=>{});diaKn();diaZeit();diaRuhe()},diadt(e){DIA.dt=+e.dataset.k;diaKn();diaZeit();diaRuhe()},
 diamix(){const D=DIA,p=D.l[D.i];D.mix=!D.mix;D.l=[...D.v];if(D.mix){for(let i=D.l.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[D.l[i],D.l[j]]=[D.l[j],D.l[i]]}}D.i=D.l.indexOf(p);diaKn();diaRuhe()}});
 
