@@ -6,6 +6,7 @@ import android.app.PendingIntent;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.content.pm.PackageManager;
 import android.database.ContentObserver;
 import android.graphics.Color;
@@ -79,7 +80,7 @@ public class MainActivity extends Activity implements Medien.Fenster {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
-        s.setTextZoom(100);
+        s.setTextZoom(schrift(getResources().getConfiguration()));
         String start = server.adresse();
         String auftrag = auftrag(getIntent());
         web.setWebViewClient(new WebViewClient() {
@@ -124,6 +125,17 @@ public class MainActivity extends Activity implements Medien.Fenster {
         getContentResolver().registerContentObserver(MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL), true, beobachter);
         if (!darfLesen()) fragen();
         Hochladen.planen(this, false);
+    }
+
+    /** Schriftgrösse aus den Einstellungen des Handys, in Prozent. */
+    private static int schrift(Configuration c) {
+        return Math.round(100 * c.fontScale);
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration c) {
+        super.onConfigurationChanged(c);
+        if (web != null) web.getSettings().setTextZoom(schrift(c));
     }
 
     /** Was eine andere App von der Galerie will: ein Bild zeigen, bearbeiten oder auswählen lassen. */

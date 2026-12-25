@@ -10,11 +10,11 @@ const neuL=()=>{const s=Date.now()/1000-30*86400;return alle().filter(p=>p.neu>s
 /* ---- Liste von Treffern als eigene Seite. Zurück führt genau dorthin, wo sie herkam. ---- */
 let LI=null;
 function zeigListe(t,l,hin){const v=suchAuf?$('.deck'):$('#haupt .view');LI={t,l,hin,ret:{tab:S.tab,alb:S.alb,li:LI&&S.alb==='liste'?LI:null,y:v?.scrollTop||0,such:suchAuf,b:B?{v:B.v,p:B.l[B.i]}:null}};if(KA.an&&!KA.tab)karZu();B=null;Z=null;$('#ebene').innerHTML='';suchAuf=false;S.wahl=null;S.tab='album';S.alb='liste';RICHT=1;zeig()}
-const liV=()=>{liste=LI.l.filter(p=>!p.weg);return`<header class="kopf">${knopf('albzu','zur','Zurück')}<h1 style="flex:1;font-size:26px">${esc(LI.t)}</h1><div>${kopfK(true)}</div></header>${LI.hin?`<p class="hin">${esc(LI.hin)}</p>`:''}${liste.length?gitter(liste,sp()):'<p class="leer">Nichts gefunden.</p>'}`};
+const liV=()=>{liste=LI.l.filter(p=>!p.weg);return`<header class="kopf">${knopf('albzu','zur','Zurück')}<h1 class="kl2">${esc(LI.t)}</h1><div>${kopfK(true)}</div></header>${LI.hin?`<p class="hin">${esc(LI.hin)}</p>`:''}${liste.length?gitter(liste,sp()):'<p class="leer">Nichts gefunden.</p>'}`};
 function liZu(){const r=LI.ret;LI=r.li;S.wahl=null;S.tab=r.tab;S.alb=r.alb;RICHT=-1;zeig();const v=$('#haupt .view');if(r.such)suche(true);else{v.scrollTop=r.y;beob(v)}if(r.b){const l=r.b.v.filter(p=>!p.weg),i=l.indexOf(r.b.p);if(l.length)betr(l,Math.max(0,i))}}
 
 /* ---- Knöpfe in den Details ---- */
-const bildK=p=>IM.da&&imK(p)&&!FREMD()?`${KOEN.bild?'<button data-a="aehn">Ähnliche Bilder</button>':''}${KOEN.text&&!p.vid?'<button data-a="btext">Text im Bild</button>':''}`:'';
+const bildK=p=>IM.da&&imK(p)&&!FREMD()?`${KOEN.bild?`<button data-a="aehn">${ic('stapel')}Ähnliche Bilder</button>`:''}${KOEN.text&&!p.vid?`<button data-a="btext">${ic('text')}Text im Bild</button>`:''}`:'';
 Object.assign(A,{
 async aehn(){const p=B.l[B.i];zuBl();toast('Sucht ähnliche Bilder …',0,0,1);try{const n=ALBX.size,l=(await hol('immich/aehnlich?id='+imK(p))).map(albP).filter(q=>q!==p&&!q.weg);$('#toast').hidden=true;if(ALBX.size!==n)metaAn();if(!B||B.l[B.i]!==p)return;if(!l.length){toast('Immich findet keine ähnlichen Bilder');return}zeigListe('Ähnliche Bilder',l,'Die ähnlichsten zuerst')}catch(e){toast(e.message)}},
 async btext(){const p=B.l[B.i];try{const t=zeilenT(await hol('immich/text?id='+imK(p)));if(!B||B.l[B.i]!==p)return;if(!t){toast('Immich hat in diesem Bild keinen Text erkannt');return}
