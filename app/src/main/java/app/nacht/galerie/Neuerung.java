@@ -62,6 +62,14 @@ final class Neuerung {
         }
     }
 
+    static String version(Context k) {
+        try {
+            return k.getPackageManager().getPackageInfo(k.getPackageName(), 0).versionName;
+        } catch (PackageManager.NameNotFoundException e) {
+            return "0";
+        }
+    }
+
     /** Wartet nicht auf eine laufende Suche, sonst stünde die Oberfläche so lange still. */
     String stand() throws IOException, JSONException {
         PackageInfo ich = eigene(0);
