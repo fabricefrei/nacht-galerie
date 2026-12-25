@@ -10,6 +10,7 @@ Wir arbeiten zu zweit an der App. Hier steht, wer wann was gemacht hat, das Neue
 
 | Datum | Wer | Was |
 |---|---|---|
+| 25.12.2026 | Dirk | Karte wird nach dem Zoomen sofort scharf, ohne kurze Wartezeit |
 | 25.12.2026 | Dirk | Suche: kein technischer Fehlertext mehr, wenn die Bildsuche in Immich ausgeschaltet ist |
 | 25.12.2026 | Dirk | Bildansicht hält weniger grosse Bilder bereit und gibt sie beim Schliessen sofort frei. Suche sagt, wenn Immich nicht erreichbar ist. Schon geladene Kartenteile erscheinen schneller |
 | 25.12.2026 | Dirk | Zurück-Taste zeigt im vergrösserten Bild zuerst wieder das ganze Bild. Verständliche Meldungen auch bei Fehlern der Übertragung und bei unlesbaren Antworten |
