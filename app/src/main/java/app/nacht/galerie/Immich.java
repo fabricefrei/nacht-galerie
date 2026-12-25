@@ -96,6 +96,16 @@ class Immich {
         if (code == 401) throw new Fehler(code, "Der API-Schlüssel stimmt nicht");
         if (code == 403) throw new Fehler(code, "Dem API-Schlüssel fehlt eine Berechtigung" + recht(t));
         if (code >= 300 && code < 400) throw new Fehler(code, "Der Server leitet weiter, gib die endgültige Adresse ein (oft https statt http)");
+        if (t.contains("not enabled")) throw new Fehler(code, "Diese Funktion ist in deinem Immich ausgeschaltet");
+        try {
+            // Immich antwortet mit {"message": Text oder Liste, ...}
+            Object m = new JSONObject(t).opt("message");
+            if (m instanceof JSONArray) m = ((JSONArray) m).join(", ").replace("\"", "");
+            if (m != null) t = m.toString();
+        } catch (JSONException ignoriert) {
+            // Keine Antwort von Immich selbst, zum Beispiel eine Seite eines Vorschalt-Servers
+            if (t.trim().startsWith("<")) t = "";
+        }
         throw new Fehler(code, "Immich meldet Fehler " + code + (t.isEmpty() ? "" : ": " + (t.length() > 200 ? t.substring(0, 200) : t)));
     }
 
