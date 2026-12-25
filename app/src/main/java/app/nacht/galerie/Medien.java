@@ -620,7 +620,7 @@ final class Medien implements MiniServer.Quelle {
         String was = t[1];
         if (!post) {
             if (was.equals("konto")) return MiniServer.Antwort.json(konto(o));
-            if (was.equals("fortschritt")) return MiniServer.Antwort.json(Hochladen.fortschritt(k));
+            if (was.equals("fortschritt")) return MiniServer.Antwort.json(Hochladen.fortschritt(k, Integer.parseInt(f.getOrDefault("ab", "0"))));
             if (was.equals("stand")) return MiniServer.Antwort.json(o.stand().toString());
             if (was.equals("liste")) {
                 if (!o.da() || !o.liste().exists()) return MiniServer.Antwort.json("[]");

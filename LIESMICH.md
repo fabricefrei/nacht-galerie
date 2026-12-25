@@ -10,6 +10,7 @@ Wir arbeiten zu zweit an der App. Hier steht, wer wann was gemacht hat, das Neue
 
 | Datum | Wer | Was |
 |---|---|---|
+| 25.12.2026 | Dirk | Hochladen sparsamer: Der Merkzettel über hochgeladene Bilder wird je Bild nur um eine Zeile ergänzt statt ganz neu geschrieben, die Anzeige fragt nur noch neu fertige Bilder ab, und ohne erreichbaren Server liest die App keine grossen Dateien mehr für die Prüfsumme |
 | 25.12.2026 | Dirk | Karte wird nach dem Zoomen sofort scharf, ohne kurze Wartezeit |
 | 25.12.2026 | Dirk | Suche: kein technischer Fehlertext mehr, wenn die Bildsuche in Immich ausgeschaltet ist |
 | 25.12.2026 | Dirk | Bildansicht hält weniger grosse Bilder bereit und gibt sie beim Schliessen sofort frei. Suche sagt, wenn Immich nicht erreichbar ist. Schon geladene Kartenteile erscheinen schneller |

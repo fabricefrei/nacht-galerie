@@ -65,11 +65,14 @@ public final class Hochladen extends JobService {
         }
     }
 
-    static String fortschritt(Context k) throws JSONException {
+    /** ab: So viele fertige kennt die Oberfläche schon, sie kommen nicht nochmals mit. */
+    static String fortschritt(Context k, int ab) throws JSONException {
         JSONObject j = new JSONObject();
         Lauf l = lauf;
         synchronized (FERTIG) {
-            j.put("fertig", new JSONArray(FERTIG.toString()));
+            JSONArray f = new JSONArray();
+            for (int i = Math.max(0, ab); i < FERTIG.length(); i++) f.put(FERTIG.get(i));
+            j.put("fertig", f).put("fn", FERTIG.length());
         }
         if (l != null && l.gesamt > 0) {
             long n = Math.min(l.gelesen, l.groesse);
@@ -268,6 +271,11 @@ public final class Hochladen extends JobService {
         List<Aufnahme> liste = offene(this, k);
         java.util.Set<String> hinten = k.hinten();
         liste.sort(java.util.Comparator.comparing(a -> hinten.contains(String.valueOf(a.id))));
+        // Ohne Server gar nicht erst grosse Dateien für die Prüfsumme lesen
+        if (!liste.isEmpty() && !im.erreichbar()) {
+            weg = nochmal = true;
+            liste.clear();
+        }
         Lauf l = new Lauf();
         for (Aufnahme a : liste) l.summe += a.groesse;
         l.gesamt = liste.size();

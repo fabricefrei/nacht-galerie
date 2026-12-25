@@ -130,19 +130,45 @@ final class Konto {
     /** Schon hochgeladen: MediaStore-Nummer -> [geändert, Prüfsumme, Immich-Kennung] */
     JSONObject stand() {
         synchronized (SPERRE) {
+            JSONObject s;
             try (InputStream in = new FileInputStream(new File(k.getFilesDir(), "immich-stand.json"))) {
-                return new JSONObject(Immich.text(in));
+                s = new JSONObject(Immich.text(in));
             } catch (IOException | JSONException e) {
-                return new JSONObject();
+                s = new JSONObject();
             }
+            if (!neues().exists()) return s;
+            try (InputStream in = new FileInputStream(neues())) {
+                for (String z : Immich.text(in).split("\n")) {
+                    try {
+                        JSONArray a = new JSONArray(z);
+                        s.put(a.getString(0), new JSONArray().put(a.getLong(1)).put(a.getString(2)).put(a.getString(3)));
+                    } catch (JSONException e) {
+                        // Leere oder beim Schreiben abgebrochene Zeile
+                    }
+                }
+            } catch (IOException e) {
+                android.util.Log.w("NachtGalerie", "stand", e);
+            }
+            return s;
         }
+    }
+
+    /** Was seit dem letzten Zusammenfassen dazukam, eine Zeile je Bild. So schreibt nicht jeder Upload die ganze Datei neu. */
+    private File neues() {
+        return new File(k.getFilesDir(), "immich-stand-neu.txt");
     }
 
     void merken(String id, long geaendert, String summe, String immich) throws IOException, JSONException {
         synchronized (SPERRE) {
-            JSONObject s = stand();
-            s.put(id, new JSONArray().put(geaendert).put(summe).put(immich));
-            schreiben(new File(k.getFilesDir(), "immich-stand.json"), s.toString());
+            // Der Umbruch steht vorne, damit eine abgebrochene Zeile die nächste nicht mitnimmt
+            String z = "\n" + new JSONArray().put(id).put(geaendert).put(summe).put(immich);
+            try (FileOutputStream o = new FileOutputStream(neues(), true)) {
+                o.write(z.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                o.getFD().sync();
+            }
+            if (neues().length() < 50_000) return;
+            schreiben(new File(k.getFilesDir(), "immich-stand.json"), stand().toString());
+            neues().delete();
         }
     }
 
@@ -166,6 +192,7 @@ final class Konto {
             stapel().delete();
             Offline.vergessen(k);
             new File(k.getFilesDir(), "immich-stand.json").delete();
+            neues().delete();
             File[] l = new File(k.getCacheDir(), "immich").listFiles();
             if (l != null) for (File f : l) f.delete();
         }

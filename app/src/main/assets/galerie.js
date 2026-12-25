@@ -44,13 +44,13 @@ Object.assign(p,{name,d:new Date(zeit),w,h,dauer:dauer/1000,gr,ord:ord||'Ohne Or
 if(!p.datei)p.datei={arrayBuffer:async()=>{const r=await fetch('datei/'+id+p.q);if(!r.ok)throw Error('Datei nicht lesbar');return r.arrayBuffer()}};return p}
 let ZU={};
 /* ---- Fortschritt beim Hochladen ---- */
-let UP={},upT,upFertig=0;const FRISCH=new Map;
+let UP={},upT,upN=0,upFertig=0;const FRISCH=new Map;
 const upT_=()=>UP.pruef||!UP.gr?0:Math.min(1,UP.n/UP.gr).toFixed(3),wieV=n=>n===1?'1 Aufnahme':n+' Aufnahmen';
-async function upHol(){clearTimeout(upT);if(!IM.da||!IM.hochladen){UP={};upMal();return}if(!document.hidden){const war=UP;try{UP=await hol('immich/fortschritt')}catch(e){UP={}}
+async function upHol(){clearTimeout(upT);if(!IM.da||!IM.hochladen){UP={};upMal();return}if(!document.hidden){const war=UP;try{UP=await hol('immich/fortschritt?ab='+upN);upN=UP.fn||0}catch(e){UP={}}
 const neu_=(UP.fertig||[]).filter(([i])=>!FRISCH.has(i));for(const[i,s]of neu_){FRISCH.set(i,s);const p=PM.get(i);if(p&&!p.im){p.im=s;ortNeu(p)}/* Gelöscht, während es noch hochlud */if(p&&p.weg&&NACH.delete(i)){p.im=s;p.iw=imK(p);wegAb()}}
 if(war.laeuft&&war.id!==UP.id){const p=PM.get(war.id);if(p)ortNeu(p)}if(UP.laeuft){const p=PM.get(UP.id);if(p)ortNeu(p)}
 if(war.laeuft&&!UP.laeuft){if(!UP.offen&&!UP.fehler){upFertig=war.gesamt;setTimeout(()=>{upFertig=0;upMal()},4500)}abgl=0;neuLaden()}upMal()}
-upT=setTimeout(upHol,UP.laeuft?600:UP.offen?4000:12000)}
+upT=setTimeout(upHol,UP.laeuft?600:UP.offen&&UP.netz==='da'?4000:12000)}
 function ortNeu(p){for(const e of $$(`[data-p="${p.id}"] .w`)){e.className='w '+ortA(p);const r=e.querySelector('.ri');if(r&&UP.laeuft&&UP.id==p.id)r.style.setProperty('--p',upT_());else e.innerHTML=ortI(p,true)}}
 /* dieselbe Karte steht über den Fotos und im Immich-Blatt */
 function upMal(){const z=UP.laeuft?'l':upFertig?'f':UP.fehler&&UP.offen?'e':UP.offen?'w':'';for(const k of $$('.upk')){if(k.dataset.z!==z){const erst=k.hidden&&z;k.dataset.z=z;k.hidden=!z;k.innerHTML=z?`<span class="upz">${ic(z==='f'?'ok':z==='e'?'info':'hoch',20)}<b></b><em></em></span>${z==='l'?'<span class="upb"><i></i></span>':''}<small></small>`:'';if(erst)anim(k,[{opacity:0,transform:'translateY(-8px)'},{opacity:1,transform:'none'}],260)}if(!z)continue;const b=k.querySelector('b'),m=k.querySelector('em'),s=k.querySelector('small');
