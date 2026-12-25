@@ -15,8 +15,8 @@ android {
         applicationId 'app.nacht.galerie'
         minSdk 30
         targetSdk 35
-        versionCode 8
-        versionName '1.7'
+        versionCode 9
+        versionName '1.8'
     }
     // Gleicher Schlüssel für jeden Bau, damit sich neue Versionen über die alte installieren lassen.
     // Er liegt nicht im Repository, siehe LIESMICH.md. Ohne ihn signiert Android Studio Debug-Versionen mit seinem eigenen Schlüssel.
@@ -34,9 +34,25 @@ android {
             release { signingConfig signingConfigs.nacht }
         }
     }
+    buildTypes {
+        // Media3 ist gross. Weglassen, was die App davon nicht braucht, hält die APK klein.
+        all {
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
     lint { abortOnError false }
+}
+
+dependencies {
+    // Videos schneiden und Farben einrechnen
+    implementation 'androidx.media3:media3-transformer:1.8.1'
+    implementation 'androidx.media3:media3-effect:1.8.1'
+    implementation 'androidx.media3:media3-muxer:1.8.1'
+    // FileProvider: bereinigte Kopien an andere Apps weitergeben
+    implementation 'androidx.core:core:1.13.1'
 }

@@ -10,6 +10,37 @@ Wir arbeiten zu zweit an der App. Hier steht, wer wann was gemacht hat, das Neue
 
 | Datum | Wer | Was |
 |---|---|---|
+| 25.12.2026 | Dirk | Lizenzhinweise und Lizenztexte für LibRaw, Media3, AndroidX, Kotlin, Guava und den Gradle-Wrapper ergänzt |
+| 25.12.2026 | Dirk | GitHub kann die Version zum Verteilen bauen und signieren (Ablauf «Freigabe»), der Schlüssel kommt als Secret dazu |
+| 25.12.2026 | Dirk | Version 1.8 (Code 9) zum Verteilen |
+| 25.12.2026 | Dirk | Hochladen: Auch nach einem sehr kurzen Upload stehen Zeit und Anzahl gleich richtig in den Einstellungen |
+| 25.12.2026 | Dirk | Hochladen: Nach dem Einschalten steht keine alte Fehlermeldung mehr da, die Gesamtzahl stimmt auch, wenn die App mittendrin geschlossen wird, und «Zuletzt hochgeladen» ändert sich nur, wenn wirklich etwas ankam |
+| 25.12.2026 | Dirk | Karte: Beim Zoomen mit mehreren Griffen lädt sie keine Zwischenstufen mehr, nach dem Antippen eines Stapels ist sie weiterhin sofort scharf |
+| 25.12.2026 | Dirk | Abgleich mit Immich holt nur noch Änderungen statt jedes Mal die ganze Liste, dafür bis alle zwei Minuten. Endgültig Gelöschtes erkennt die App an der Anzahl Bilder. Die ganze Liste kommt nur noch, wenn die Anzahl nicht stimmt, sonst einmal am Tag im WLAN. Stichworte ebenso |
+| 25.12.2026 | Dirk | Hochladen sparsamer: Der Merkzettel über hochgeladene Bilder wird je Bild nur um eine Zeile ergänzt statt ganz neu geschrieben, die Anzeige fragt nur noch neu fertige Bilder ab, und ohne erreichbaren Server liest die App keine grossen Dateien mehr für die Prüfsumme |
+| 25.12.2026 | Dirk | Karte wird nach dem Zoomen sofort scharf, ohne kurze Wartezeit |
+| 25.12.2026 | Dirk | Suche: kein technischer Fehlertext mehr, wenn die Bildsuche in Immich ausgeschaltet ist |
+| 25.12.2026 | Dirk | Bildansicht hält weniger grosse Bilder bereit und gibt sie beim Schliessen sofort frei. Suche sagt, wenn Immich nicht erreichbar ist. Schon geladene Kartenteile erscheinen schneller |
+| 25.12.2026 | Dirk | Zurück-Taste zeigt im vergrösserten Bild zuerst wieder das ganze Bild. Verständliche Meldungen auch bei Fehlern der Übertragung und bei unlesbaren Antworten |
+| 25.12.2026 | Dirk | Karte lädt schneller: grobe Fassung zuerst, dann von der Mitte nach aussen, nichts mehr für Zoomstufen, die nur durchflogen werden, weniger Kartenbilder pro Ausschnitt, ältere Kartenbilder erscheinen sofort |
+| 24.12.2026 | Dirk | Kurve im Bildeditor: Ein Punkt lässt sich auch knapp darüber oder darunter anfassen. Fehlende Buchstaben nach sehr langem Gebrauch im Emulator sind noch nicht behoben |
+| 24.12.2026 | Dirk | Bildeditor gibt jede Zwischenfläche sofort frei. Vorher sammelten sich pro Runde durch alle Werkzeuge über 50 Flächen an, nach etwa acht Runden fehlten Buchstaben in der App |
+| 24.12.2026 | Dirk | Kein Skriptfehler mehr, wenn die Suche sehr schnell nach einem Wechsel auf «Fotos» geöffnet wird |
+| 24.12.2026 | Dirk | Doppelte Bilder: bei nur ähnlichen Bildern ist nichts mehr zum Löschen vorausgewählt. Suche: Vorschläge von Immich auf die 40 passendsten begrenzt und so beschriftet |
+| 24.12.2026 | Dirk | Bildeditor: Ecken des Zuschnitts lösen nicht mehr die Zurück-Geste aus, Kurvenpunkt durch zweimal Antippen entfernen geht wieder, «Abbrechen» bei mehreren Bildern wirkt schneller, Aufnahmeort sofort am gesicherten Bild, Regler für Kurve und Bereich schneller |
+| 24.12.2026 | Dirk | Schnellgriff und Regler im Bildeditor nochmals beschleunigt. Der Bildeditor gibt seinen Speicher beim Schliessen sofort frei |
+| 24.12.2026 | Dirk | Doppeltippen vergrössert auch HDR-Fotos, und die Rückfrage beim Löschen nennt alle Bilder, die auf Immich in den Papierkorb kommen |
+| 24.12.2026 | Dirk | Ein Video, das ohne Verbindung zu Immich ersetzt wurde, wird dort beim nächsten Abgleich ersetzt. Beim Sichern von Videos bleibt der Aufnahmeort auch erhalten, wenn die Kamera ihn nur im Feld «loci» speichert. Netzfehler stehen ohne technischen Text da |
+| 24.12.2026 | Dirk | Scrollen, Schnellgriff und Regler im Bildeditor flüssiger gemacht. Als Serie gelten nur noch Bilder mit echtem Aufnahmedatum, zusammen kopierte Bilder wurden vorher fälschlich gestapelt |
+| 24.12.2026 | Dirk | Bildeditor erweitert: Horizont automatisch gerade richten, Perspektive senkrecht und waagrecht, einzelne Farben, Gradationskurve mit Histogramm, Bereiche mit Verlauf, Kreis oder Pinsel, Flecken wegretuschieren, eigene Filter, Vergrössern mit zwei Fingern und derselbe Look für mehrere Bilder («Erstellen», «Gleich bearbeiten») |
+| 24.12.2026 | Dirk | Übersicht «Fotos» für sehr viele Bilder beschleunigt: Mit rund 10 000 Bildern öffnet sie sich im Test viermal so schnell und hakt beim Scrollen nicht mehr |
+| 24.12.2026 | Dirk | Neu: alte Fotos durch Wischen aufräumen, doppelte Bilder finden, Serienbilder als Stapel, Einzelbild aus einem Video, Diashow je Album, HDR-Fotos in voller Helligkeit (ab Android 14), «Kürzlich hinzugefügt», ähnliche Bilder, Text in Fotos kopieren, Alben nach Regeln, Alben in Alben, Kommentare und Herzen in geteilten Alben, Bilder der anderen in «Fotos» (abschaltbar), Alben offline, Collage und GIF. Der API-Schlüssel braucht dafür zusätzlich die Rechte duplicate, activity und stack |
+| 24.12.2026 | Dirk | Neu: Ordner in «Fotos» ausblenden, Bilder je Zeile mit zwei Fingern oder in den Einstellungen ändern, mehrere Bilder durch Ziehen auswählen, ohne Ort und Kameradaten teilen, Dateien umbenennen und in Ordner verschieben, Personen von Immich unter «Alben» |
+| 24.12.2026 | Dirk | Bearbeitete Videos lassen sich mit Schnitt und Farben sichern, als Kopie oder anstelle des Originals, das dann in den Papierkorb kommt. Dafür kommt die Bibliothek Media3 von Google dazu |
+| 24.12.2026 | Dirk | Bevor «Löschen» ein Bild auch auf Immich entfernt, vergleicht die App die Prüfsumme. Zwei verschiedene Bilder mit gleichem Namen werden so nicht verwechselt |
+| 24.12.2026 | Dirk | Bearbeitete Bilder behalten Aufnahmeort, Kameradaten und die richtige Uhrzeit, auch wenn das Original nur auf Immich liegt. Bilder mit abweichender Zeit auf Handy und Immich stehen nicht mehr doppelt in «Fotos» |
+| 24.12.2026 | Dirk | Von Immich aufs Handy geladene Bilder stehen nicht mehr doppelt in «Fotos» und behalten ihr Datum |
+| 24.12.2026 | Dirk | «Löschen» gilt auf dem Handy und auf Immich, der Papierkorb zeigt beide Orte und fragt vor dem endgültigen Löschen nach. Neu «Speicher freigeben» für Handykopien, die unverändert auf Immich liegen, und ein Hinweis beim Bearbeiten von Videos |
 | 23.12.2026 | Dirk | Skriptfehler behoben, der beim Start manchmal im Protokoll stand, weil die Bildschirmränder vor der Seite bereit waren |
 | 23.12.2026 | Dirk | Stichworte werden mit den Tags von Immich in beide Richtungen abgeglichen, der API-Schlüssel braucht dafür tag.read, tag.create und tag.asset |
 | 23.12.2026 | Dirk | Hochladen macht nach einem Abbruch bei einer Datei mit den übrigen weiter |
@@ -34,14 +65,40 @@ So wird er eingerichtet:
 
 Git ignoriert beide Dateien. Ohne sie wird die Release-Version nicht signiert.
 
+### Von GitHub signieren lassen
+Der Ablauf «Freigabe» (`.github/workflows/freigabe.yml`) baut die Version zum Verteilen, signiert sie, vergleicht das Zertifikat mit dem der bisherigen App und legt die APK unter «Releases» ab. Er läuft nur von Hand auf `main` oder mit einem Tag wie `v1.8`, nie bei Pull Requests.
+
+Einmal einrichten, unter «Settings», «Secrets and variables», «Actions», «New repository secret»:
+1. Schlüssel in die Zwischenablage kopieren, in PowerShell mit dem Pfad zur eigenen Datei: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\Pfad\zu\nacht.jks")) | Set-Clipboard`
+2. Secret `NACHT_JKS_BASE64` anlegen und einfügen.
+3. Secret `NACHT_PASSWORT` anlegen und das Passwort des Schlüssels einfügen, direkt im Browser und nicht in einem Befehl.
+4. Danach etwas anderes kopieren und bei eingeschaltetem Zwischenablageverlauf (Windows-Taste und V) beide Einträge löschen.
+
+GitHub zeigt Secrets nie wieder an, darum bleibt eine eigene Kopie des Schlüssels an einem sicheren Ort nötig. Wer Schreibrecht am Repository hat, kann einen Ablauf schreiben, der die Secrets ausliest.
+
+Neue Version: `versionCode` und `versionName` in `app/build.gradle` erhöhen, in `main` übernehmen, dann «Actions», «Freigabe», «Run workflow».
+
 ## Aufbau
 - `MainActivity.java`: Fenster, Rechte, Teilen, Zurück-Taste
 - `Medien.java`: Bilder lesen, sichern, Papierkorb (MediaStore)
+- `Video.java`: Schnitt und Farben in eine neue Videodatei rechnen (Media3)
+- `Angaben.java`: Ort und Kameradaten vor dem Teilen entfernen
 - `Immich.java`, `Konto.java`, `Hochladen.java`: Server, Einstellungen, Hochladen im Hintergrund
 - `Sicherung.java`, `assets/sicherung.js`: Favoriten, Stichworte, Alben und Bearbeitungswerte sichern und wiederherstellen
 - `assets/stichworte.js`: Stichworte mit den Tags von Immich abgleichen
+- `assets/raster.js`: Bilder je Zeile, Auswählen durch Ziehen
+- `assets/ordner.js`, `assets/teilen.js`, `assets/personen.js`: Einstellungen, Umbenennen und Verschieben, Teilen ohne Angaben, Personen von Immich
+- `Offline.java`, `assets/offline.js`: Alben von Immich in Bildschirmgrösse auf dem Handy behalten
+- `assets/bild.js`: ähnliche Bilder, Text im Bild, Einzelbild aus Video, Diashow, HDR
+- `assets/aufraeumen.js`: Aufräumen durch Wischen, doppelte Bilder
+- `assets/regeln.js`: Alben nach Regeln, Alben in Alben
+- `assets/stapel.js`: Serienbilder und Stapel
+- `assets/zuzweit.js`: Bilder der anderen, Kommentare
+- `assets/editor.js`, `assets/werkzeuge.js`: Bildeditor, weitere Werkzeuge (Perspektive, Farben, Kurve, Bereiche, Retusche, mehrere Bilder)
+- `assets/collage.js`, `assets/gifwerk.js`: Collage und GIF
 - `MiniServer.java`: gibt der Oberfläche Bilder, nur auf 127.0.0.1 und mit Zufallsschlüssel
 - `assets/`: Oberfläche, Editor und RAW-Decoder. Farbprofile der Kameras stammen aus LibRaw.
+- `assets/lizenzen/`: Hinweise und Lizenztexte zu LibRaw und den Bibliotheken, liegen auch in der APK
 
 ## Daten
 - Originale werden nie verändert. Bearbeitungen liegen in «Pictures/Nacht Galerie», bei Serverbildern als neues Bild auf Immich.

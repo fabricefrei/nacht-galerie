@@ -10,6 +10,7 @@ import android.content.pm.PackageManager;
 import android.database.ContentObserver;
 import android.graphics.Color;
 import android.graphics.Insets;
+import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -45,6 +46,7 @@ public class MainActivity extends Activity implements Medien.Fenster {
     private volatile CompletableFuture<Uri> dateiOffen;
     private MiniServer server;
     private WebView web;
+    private android.widget.ImageView hell;
     private String raender = "";
     private boolean gefragt;
     private final List<Uri> fremde = new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -100,6 +102,11 @@ public class MainActivity extends Activity implements Medien.Fenster {
         });
         FrameLayout rahmen = new FrameLayout(this);
         rahmen.setBackgroundColor(Color.BLACK);
+        // Fotos mit HDR liegen hinter der durchsichtigen Seite, die Knöpfe bleiben darüber
+        hell = new android.widget.ImageView(this);
+        hell.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        hell.setVisibility(View.GONE);
+        rahmen.addView(hell, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         rahmen.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         rahmen.setOnApplyWindowInsetsListener((v, i) -> {
             Insets r = i.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
@@ -189,15 +196,69 @@ public class MainActivity extends Activity implements Medien.Fenster {
         haupt.post(melden);
     }
 
+    /** Zeigt ein Foto in voller Helligkeit, wenn Handy und Datei das hergeben. null nimmt es wieder weg. */
+    @Override
+    public boolean hell(android.graphics.ImageDecoder.Source quelle) throws IOException {
+        if (Build.VERSION.SDK_INT < 34) return false;
+        if (quelle == null) {
+            runOnUiThread(() -> {
+                web.setBackgroundColor(Color.BLACK);
+                hell.setVisibility(View.GONE);
+                hell.setImageDrawable(null);
+                getWindow().setColorMode(android.content.pm.ActivityInfo.COLOR_MODE_DEFAULT);
+            });
+            return true;
+        }
+        android.graphics.Bitmap b = android.graphics.ImageDecoder.decodeBitmap(quelle, (d, info, q) -> {
+            float m = Math.min(1f, 3000f / Math.max(info.getSize().getWidth(), info.getSize().getHeight()));
+            if (m < 1f) d.setTargetSize(Math.max(1, Math.round(info.getSize().getWidth() * m)), Math.max(1, Math.round(info.getSize().getHeight() * m)));
+        });
+        if (!b.hasGainmap()) return false;
+        CompletableFuture<Boolean> f = new CompletableFuture<>();
+        runOnUiThread(() -> {
+            getWindow().setColorMode(android.content.pm.ActivityInfo.COLOR_MODE_HDR);
+            hell.setImageBitmap(b);
+            hell.setVisibility(View.VISIBLE);
+            web.setBackgroundColor(Color.TRANSPARENT);
+            hell.post(() -> f.complete(true));
+        });
+        try {
+            return f.get(2, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     @Override
     public String status() {
+        boolean hdr = Build.VERSION.SDK_INT >= 34 && getDisplay() != null && getDisplay().isHdr();
         boolean ohne = Build.VERSION.SDK_INT >= 31 && MediaStore.canManageMedia(this);
-        return "{\"darf\":" + darfLesen() + ",\"alles\":" + darfAlles() + ",\"ohneNachfrage\":" + ohne + ",\"kannOhne\":" + (Build.VERSION.SDK_INT >= 31) + ",\"ort\":" + hat(Manifest.permission.ACCESS_MEDIA_LOCATION) + "}";
+        return "{\"darf\":" + darfLesen() + ",\"alles\":" + darfAlles() + ",\"ohneNachfrage\":" + ohne + ",\"kannOhne\":" + (Build.VERSION.SDK_INT >= 31) + ",\"ort\":" + hat(Manifest.permission.ACCESS_MEDIA_LOCATION) + ",\"hdr\":" + hdr + "}";
+    }
+
+    /** Ecken des Zuschnitts von der Zurück-Geste ausnehmen. Android erlaubt je Seite höchstens 200 dp. */
+    private void ecken(String[] t) {
+        if (web == null) return;
+        float d = getResources().getDisplayMetrics().density;
+        int breit = Math.round(48 * d);
+        int halb = Math.round(48 * d);
+        List<Rect> l = new ArrayList<>();
+        for (int n = 1; n < t.length && t.length == 3; n++) {
+            int y = Math.round(Integer.parseInt(t[n]) * d);
+            l.add(new Rect(0, y - halb, breit, y + halb));
+            l.add(new Rect(web.getWidth() - breit, y - halb, web.getWidth(), y + halb));
+        }
+        web.setSystemGestureExclusionRects(l);
     }
 
     /** Läuft auf einem Faden des Servers, nie auf dem Hauptfaden. */
     @Override
     public boolean anfrage(String befehl, List<Uri> uris) throws Exception {
+        if (befehl.startsWith("griff-")) {
+            String[] t = befehl.split("-");
+            runOnUiThread(() -> ecken(t));
+            return true;
+        }
         switch (befehl) {
             case "teilen":
                 runOnUiThread(() -> teilen(uris));
@@ -218,6 +279,11 @@ public class MainActivity extends Activity implements Medien.Fenster {
                     }
                     finish();
                 });
+                return true;
+            case "wach":
+            case "schlaf":
+                // Während einer Diashow soll der Bildschirm anbleiben
+                runOnUiThread(() -> findViewById(android.R.id.content).setKeepScreenOn(befehl.equals("wach")));
                 return true;
             case "standard":
                 runOnUiThread(() -> starte(new Intent(Build.VERSION.SDK_INT >= 31 ? Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS : Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))));
@@ -244,6 +310,8 @@ public class MainActivity extends Activity implements Medien.Fenster {
                 if (Build.VERSION.SDK_INT < 31) return false;
                 runOnUiThread(() -> starte(new Intent(Settings.ACTION_REQUEST_MANAGE_MEDIA, Uri.parse("package:" + getPackageName()))));
                 return true;
+            case "schreiben":
+                return bestaetigen(MediaStore.createWriteRequest(getContentResolver(), uris));
             case "papierkorb":
                 return bestaetigen(MediaStore.createTrashRequest(getContentResolver(), uris, true));
             case "zurueckholen":

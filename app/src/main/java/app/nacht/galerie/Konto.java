@@ -34,7 +34,9 @@ final class Konto {
     }
 
     Immich neu(String adresse, String schluessel) {
-        return new Immich(adresse, schluessel, new File(k.getCacheDir(), "immich"));
+        Immich im = new Immich(adresse, schluessel, new File(k.getCacheDir(), "immich"));
+        im.fest = Offline.ordner(k);
+        return im;
     }
 
     File liste() {
@@ -43,16 +45,31 @@ final class Konto {
 
     /** Zuletzt an Immich übertragene Herzen: Kennung -> [Zeitpunkt, gesetzt] */
     private static final java.util.Map<String, Object[]> HERZEN = new java.util.HashMap<>();
+    /** Zuletzt auf Immich gelöscht oder zurückgeholt: Kennung -> [Zeitpunkt, 0 zurück, 1 im Papierkorb, 2 endgültig weg] */
+    private static final java.util.Map<String, long[]> WEG = new java.util.HashMap<>();
 
     /** Übertragene Herzen auch in der gemerkten Liste nachführen, sonst sähe der alte Stand wie eine Änderung auf Immich aus. */
     void herzen(JSONArray ids, boolean an) throws IOException, JSONException {
         synchronized (SPERRE) {
             long jetzt = System.nanoTime();
             for (int i = 0; i < ids.length(); i++) HERZEN.put(ids.getString(i), new Object[]{jetzt, an});
-            if (!liste().exists()) return;
-            try (InputStream in = new FileInputStream(liste())) {
-                schreiben(liste(), nachgefuehrt(Immich.text(in), jetzt));
-            }
+            nachfuehren(jetzt);
+        }
+    }
+
+    /** Gelöschtes und Zurückgeholtes in der gemerkten Liste nachführen, sonst wäre es bis zum nächsten Abgleich am falschen Ort. */
+    void weg(java.util.List<String> ids, int stand) throws IOException, JSONException {
+        synchronized (SPERRE) {
+            long jetzt = System.nanoTime();
+            for (String i : ids) WEG.put("i" + i, new long[]{jetzt, stand});
+            nachfuehren(jetzt);
+        }
+    }
+
+    private void nachfuehren(long seit) throws IOException, JSONException {
+        if (!liste().exists()) return;
+        try (InputStream in = new FileInputStream(liste())) {
+            schreiben(liste(), nachgefuehrt(Immich.text(in), seit));
         }
     }
 
@@ -64,18 +81,62 @@ final class Konto {
     }
 
     private static String nachgefuehrt(String text, long seit) throws JSONException {
-        if (HERZEN.values().stream().noneMatch(h -> (long) h[0] - seit >= 0)) return text;
+        if (HERZEN.values().stream().noneMatch(h -> (long) h[0] - seit >= 0) && WEG.values().stream().noneMatch(w -> w[0] - seit >= 0)) return text;
         JSONArray l = new JSONArray(text);
+        JSONArray neu = new JSONArray();
         for (int i = 0; i < l.length(); i++) {
             JSONArray z = l.getJSONArray(i);
             Object[] h = HERZEN.get(z.getString(0));
             if (h != null && (long) h[0] - seit >= 0) z.put(12, (boolean) h[1] ? 1 : 0);
+            long[] w = WEG.get(z.getString(0));
+            if (w != null && w[0] - seit >= 0) {
+                if (w[1] == 2) continue;
+                z.put(10, w[1]);
+            }
+            neu.put(z);
         }
-        return l.toString();
+        return neu.toString();
     }
 
     File alben() {
         return new File(k.getFilesDir(), "immich-alben.json");
+    }
+
+    File stapel() {
+        return new File(k.getFilesDir(), "immich-stapel.json");
+    }
+
+    File personen() {
+        return new File(k.getFilesDir(), "immich-personen.json");
+    }
+
+    /** Zuletzt geholte Tags mit ihren Bildern, siehe Immich.tags(). */
+    File tags() {
+        return new File(k.getFilesDir(), "immich-tags.json");
+    }
+
+    /** Ein Tag und die darüber beim nächsten Mal ganz holen, weil die App selbst etwas daran ändert. null: alle. */
+    void tagVergessen(String wert) throws IOException, JSONException {
+        synchronized (SPERRE) {
+            if (wert == null) tags().delete();
+            if (!tags().exists()) return;
+            JSONArray l;
+            try (InputStream in = new FileInputStream(tags())) {
+                l = new JSONArray(Immich.text(in));
+            }
+            JSONArray neu = new JSONArray();
+            for (int i = 0; i < l.length(); i++) {
+                String v = l.getJSONObject(i).getString("v");
+                if (!wert.equals(v) && !wert.startsWith(v + "/")) neu.put(l.getJSONObject(i));
+            }
+            schreiben(tags(), neu.toString());
+        }
+    }
+
+    /** Alles für den Abgleich Gemerkte verwerfen, der nächste holt die ganze Liste. */
+    void neuAnfangen() {
+        p.edit().remove("abgleich").apply();
+        tags().delete();
     }
 
     /** Gemerkter Inhalt eines Albums. Der Name kommt aus der Oberfläche, darum streng geprüft. */
@@ -98,19 +159,45 @@ final class Konto {
     /** Schon hochgeladen: MediaStore-Nummer -> [geändert, Prüfsumme, Immich-Kennung] */
     JSONObject stand() {
         synchronized (SPERRE) {
+            JSONObject s;
             try (InputStream in = new FileInputStream(new File(k.getFilesDir(), "immich-stand.json"))) {
-                return new JSONObject(Immich.text(in));
+                s = new JSONObject(Immich.text(in));
             } catch (IOException | JSONException e) {
-                return new JSONObject();
+                s = new JSONObject();
             }
+            if (!neues().exists()) return s;
+            try (InputStream in = new FileInputStream(neues())) {
+                for (String z : Immich.text(in).split("\n")) {
+                    try {
+                        JSONArray a = new JSONArray(z);
+                        s.put(a.getString(0), new JSONArray().put(a.getLong(1)).put(a.getString(2)).put(a.getString(3)));
+                    } catch (JSONException e) {
+                        // Leere oder beim Schreiben abgebrochene Zeile
+                    }
+                }
+            } catch (IOException e) {
+                android.util.Log.w("NachtGalerie", "stand", e);
+            }
+            return s;
         }
+    }
+
+    /** Was seit dem letzten Zusammenfassen dazukam, eine Zeile je Bild. So schreibt nicht jeder Upload die ganze Datei neu. */
+    private File neues() {
+        return new File(k.getFilesDir(), "immich-stand-neu.txt");
     }
 
     void merken(String id, long geaendert, String summe, String immich) throws IOException, JSONException {
         synchronized (SPERRE) {
-            JSONObject s = stand();
-            s.put(id, new JSONArray().put(geaendert).put(summe).put(immich));
-            schreiben(new File(k.getFilesDir(), "immich-stand.json"), s.toString());
+            // Der Umbruch steht vorne, damit eine abgebrochene Zeile die nächste nicht mitnimmt
+            String z = "\n" + new JSONArray().put(id).put(geaendert).put(summe).put(immich);
+            try (FileOutputStream o = new FileOutputStream(neues(), true)) {
+                o.write(z.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                o.getFD().sync();
+            }
+            if (neues().length() < 50_000) return;
+            schreiben(new File(k.getFilesDir(), "immich-stand.json"), stand().toString());
+            neues().delete();
         }
     }
 
@@ -130,7 +217,12 @@ final class Konto {
             liste().delete();
             File[] a = k.getFilesDir().listFiles((d, n) -> n.startsWith("immich-alb"));
             if (a != null) for (File f : a) f.delete();
+            personen().delete();
+            tags().delete();
+            stapel().delete();
+            Offline.vergessen(k);
             new File(k.getFilesDir(), "immich-stand.json").delete();
+            neues().delete();
             File[] l = new File(k.getCacheDir(), "immich").listFiles();
             if (l != null) for (File f : l) f.delete();
         }

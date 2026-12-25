@@ -163,7 +163,7 @@ final class MiniServer {
                 a = quelle.antworte(t[0], URLDecoder.decode(ziel.substring(anfang.length()), "UTF-8"), f, inhalt);
                 if (a == null) a = Antwort.fehler(404, "Nicht gefunden");
             } catch (Exception | OutOfMemoryError e) {
-                a = Antwort.fehler(500, e.getClass() == IOException.class || e instanceof Immich.Fehler ? String.valueOf(e.getMessage()) : String.valueOf(e));
+                a = Antwort.fehler(500, Immich.klartext(e));
             }
         }
         inhalt.rest();

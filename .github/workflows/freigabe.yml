@@ -1,0 +1,87 @@
+# Baut die Version zum Verteilen, signiert sie und legt sie unter «Releases» ab.
+# Start: von Hand unter «Actions» auf main, oder mit einem Tag wie v1.8. Nie bei Pull Requests.
+name: Freigabe
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions: {}
+
+concurrency:
+  group: freigabe
+  cancel-in-progress: false
+
+env:
+  # Zertifikat der verteilten App (öffentlich). Mit einem anderen Schlüssel liesse sich die App nicht als Update installieren.
+  FINGERABDRUCK: 054a20218d3a6a9ffcee9281ff26d7b789e050cde0eb886086b7df0e3f4ef6fc
+
+jobs:
+  freigabe:
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Version prüfen
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          v=$(sed -n "s/^ *versionName '\([0-9][0-9.]*\)'.*/\1/p" app/build.gradle)
+          [ -n "$v" ] || { echo "::error::versionName fehlt in app/build.gradle"; exit 1; }
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$v" ]; then
+            echo "::error::Der Tag $GITHUB_REF_NAME passt nicht zur Version $v in app/build.gradle"; exit 1
+          fi
+          # Ein Tag darf nur auf einen Stand zeigen, der schon in main ist
+          git merge-base --is-ancestor HEAD origin/main || { echo "::error::Dieser Stand ist nicht in main"; exit 1; }
+          if gh release view "v$v" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Version $v gibt es schon. Zuerst versionCode und versionName in app/build.gradle erhöhen."; exit 1
+          fi
+          echo "v=$v" >> "$GITHUB_OUTPUT"
+
+      # Der Bau sieht den Schlüssel nicht, er entsteht ohne Signatur
+      - name: Bauen
+        run: ./gradlew --no-daemon assembleRelease
+
+      - name: Signieren und prüfen
+        env:
+          V: ${{ steps.version.outputs.v }}
+          NACHT_JKS_BASE64: ${{ secrets.NACHT_JKS_BASE64 }}
+          NACHT_PASSWORT: ${{ secrets.NACHT_PASSWORT }}
+        run: |
+          set -euo pipefail
+          [ -n "$NACHT_JKS_BASE64" ] && [ -n "$NACHT_PASSWORT" ] || { echo "::error::Die Secrets NACHT_JKS_BASE64 und NACHT_PASSWORT fehlen"; exit 1; }
+          werkzeug="$ANDROID_HOME/build-tools/35.0.0"
+          ordner=$(mktemp -d)
+          trap 'rm -rf "$ordner"' EXIT
+          (umask 077; printf %s "$NACHT_JKS_BASE64" | base64 --decode --ignore-garbage > "$ordner/nacht.jks")
+          "$werkzeug/zipalign" -c 4 app/build/outputs/apk/release/app-release-unsigned.apk
+          "$werkzeug/apksigner" sign --ks "$ordner/nacht.jks" --ks-key-alias nacht --ks-pass env:NACHT_PASSWORT --key-pass env:NACHT_PASSWORT \
+            --out "nacht-galerie-$V.apk" app/build/outputs/apk/release/app-release-unsigned.apk
+          ist=$("$werkzeug/apksigner" verify --print-certs "nacht-galerie-$V.apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          if [ "$ist" != "$FINGERABDRUCK" ]; then
+            rm -f "nacht-galerie-$V.apk"
+            echo "::error::Falscher Schlüssel, diese Version liesse sich nicht über die bisherige installieren"; exit 1
+          fi
+
+      - name: Unter Releases ablegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ steps.version.outputs.v }}
+        run: |
+          gh release create "v$V" "nacht-galerie-$V.apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Nacht Galerie $V" --notes "Auf dem Handy öffnen und über die bisherige Version installieren. Was neu ist, steht im Verlauf in LIESMICH.md."

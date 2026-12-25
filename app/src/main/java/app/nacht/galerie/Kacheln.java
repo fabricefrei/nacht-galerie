@@ -9,6 +9,10 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Arrays;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.Semaphore;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -21,6 +25,12 @@ final class Kacheln {
     private static final long WOCHE = 7 * 24 * 3600 * 1000L;
     private static final Pattern ALTER = Pattern.compile("max-age=(\\d+)");
     private static final Semaphore GLEICHZEITIG = new Semaphore(6);
+    private static final Set<String> UNTERWEGS = ConcurrentHashMap.newKeySet();
+    private static final ExecutorService NEBENHER = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "kacheln");
+        t.setDaemon(true);
+        return t;
+    });
     private final String basis;
     private final String name;
     private final File ablage;
@@ -40,10 +50,28 @@ final class Kacheln {
         File dazu = new File(ablage, z + "_" + x + "_" + y + ".txt");
         // Zeile 1: gültig bis, Zeile 2: Kennung der Fassung
         String[] m = bild.exists() && dazu.exists() ? new String(Files.readAllBytes(dazu.toPath()), StandardCharsets.UTF_8).split("\n", -1) : null;
-        if (m != null && System.currentTimeMillis() < Long.parseLong(m[0])) return Files.readAllBytes(bild.toPath());
+        if (m == null) return fragen(z, x, y, bild, dazu, null);
+        byte[] alt = Files.readAllBytes(bild.toPath());
+        // Eine abgelaufene Kachel sofort zeigen und nebenher nachfragen, ob es eine neuere gibt
+        if (System.currentTimeMillis() >= Long.parseLong(m[0]) && UNTERWEGS.add(bild.getName())) {
+            NEBENHER.execute(() -> {
+                try {
+                    fragen(z, x, y, bild, dazu, m);
+                } catch (IOException | RuntimeException e) {
+                    // Ohne Netz bleibt die ältere Karte
+                } finally {
+                    UNTERWEGS.remove(bild.getName());
+                }
+            });
+        }
+        return alt;
+    }
+
+    private byte[] fragen(int z, int x, int y, File bild, File dazu, String[] m) throws IOException {
         GLEICHZEITIG.acquireUninterruptibly();
         try {
             HttpURLConnection c = (HttpURLConnection) new URL(basis + "/" + z + "/" + x + "/" + y + ".png").openConnection();
+            boolean fertig = false;
             try {
                 c.setConnectTimeout(8000);
                 c.setReadTimeout(15000);
@@ -67,14 +95,12 @@ final class Kacheln {
                     b = Files.readAllBytes(bild.toPath());
                 }
                 ablegen(dazu, (System.currentTimeMillis() + dauer + "\n" + fassung).getBytes(StandardCharsets.UTF_8));
+                fertig = true;
                 return b;
             } finally {
-                c.disconnect();
+                // Nur nach einem Fehler trennen: Sonst dient die Verbindung gleich der nächsten Kachel
+                if (!fertig) c.disconnect();
             }
-        } catch (IOException e) {
-            // Ohne Netz lieber eine ältere Karte als gar keine
-            if (m != null) return Files.readAllBytes(bild.toPath());
-            throw e;
         } finally {
             GLEICHZEITIG.release();
         }

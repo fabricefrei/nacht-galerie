@@ -1,0 +1,12 @@
+/* ---- Personen: die Gesichter, die Immich erkannt hat. PERS = [[Kennung, Name, geändert]], in der Reihenfolge von Immich ---- */
+let PERS=[],PERF='',PERT=0,PERA=false,PERL=false;const PINH=new Map;
+const persSort=l=>[...l.filter(x=>x[1]),...l.filter(x=>!x[1])],persId=()=>typeof S.alb==='string'&&S.alb.startsWith('p:')?S.alb.slice(2):null;
+async function persHol(){if(!IM.da||S.pick||Date.now()-PERT<20000)return;PERT=Date.now();const alt=JSON.stringify(PERS)+PERF,neu=()=>{if(JSON.stringify(PERS)+PERF!==alt&&S.tab==='album'){veraltet=true;nachziehen()}};
+if(!PERL){PERS=persSort(await hol('immich/personen').catch(()=>[]));neu()}try{PERS=persSort(await imTu('personen'));PERF='';PERL=true}catch(e){console.warn(e);PERF=/Schlüssel/.test(e.message)?'Für die Personen von Immich braucht der API-Schlüssel zusätzlich die Berechtigung person.read.':'';PERL=!!PERF||PERL}neu()}
+const kachelP=([id,n,g])=>`<button class="person" data-a="alb" data-id="p:${id}" data-n="${esc(n)}" aria-label="${esc(n||'Person ohne Namen')}"><div class="c"><img class="n" alt="" loading="lazy" src="${ZW}gesicht/${id}?g=${g}"></div><b>${esc(n)||'&nbsp;'}</b></button>`;
+function persReihe(){if(!IM.da||S.pick)return'';if(PERF)return`<h2 class="tag">Personen</h2><p class="hin nurohne">${esc(PERF)}</p>`;return PERS.length?`<h2 class="tag"><span>Personen</span>${PERS.length>12?`<button data-a="alb" data-id="personen">Alle ${PERS.length}</button>`:''}</h2><div class="alb reihe">${PERS.slice(0,12).map(kachelP).join('')}</div>`:''}
+const persL=id=>(PINH.get(id)||[]).map(albP).filter(p=>!p.weg).sort(nachZeit);
+async function persBilder(id){const da=()=>S.alb==='p:'+id&&S.tab==='album';try{const v=ALBX.size,l=await imTu('person',{id}),alt=PINH.get(id);if(alt&&JSON.stringify(alt)===JSON.stringify(l))return;PINH.set(id,l);l.forEach(albP);if(ALBX.size!==v)metaAn();if(da()){veraltet=true;nachziehen()}}catch(e){if(da()){if(!PINH.has(id)){PINH.set(id,[]);veraltet=true;nachziehen()}toast(e.message)}}}
+function persV(){const id=persId(),kopf=(t,k='')=>`<header class="kopf">${knopf('albzu','zur','Zurück')}<h1 style="flex:1;font-size:26px">${esc(t)}</h1><div>${k}</div></header>`;if(!id){liste=[];return kopf('Personen')+`<div class="alb pers">${PERS.map(kachelP).join('')}</div>`}
+liste=persL(id);return kopf(PERS.find(x=>x[0]===id)?.[1]||'Ohne Namen',kopfK(true))+(liste.length?gitter(liste,sp()):`<p class="leer">${PINH.has(id)?'Hier sind keine Bilder.':'Bilder werden geladen …'}</p>`)}
+const persTreffer=q=>IM.da?PERS.filter(x=>x[1]&&passtAlb(q,x[1])).map(kachelP):[];

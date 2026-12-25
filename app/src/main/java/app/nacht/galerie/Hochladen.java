@@ -65,11 +65,14 @@ public final class Hochladen extends JobService {
         }
     }
 
-    static String fortschritt(Context k) throws JSONException {
+    /** ab: So viele fertige kennt die Oberfläche schon, sie kommen nicht nochmals mit. */
+    static String fortschritt(Context k, int ab) throws JSONException {
         JSONObject j = new JSONObject();
         Lauf l = lauf;
         synchronized (FERTIG) {
-            j.put("fertig", new JSONArray(FERTIG.toString()));
+            JSONArray f = new JSONArray();
+            for (int i = Math.max(0, ab); i < FERTIG.length(); i++) f.put(FERTIG.get(i));
+            j.put("fertig", f).put("fn", FERTIG.length());
         }
         if (l != null && l.gesamt > 0) {
             long n = Math.min(l.gelesen, l.groesse);
@@ -138,6 +141,68 @@ public final class Hochladen extends JobService {
         if (sofort) s.schedule(new JobInfo.Builder(SOFORT, n).setRequiredNetworkType(netz).build());
     }
 
+    private static Aufnahme aufnahme(ContentResolver r, long nr) throws IOException {
+        String[] s = {MediaStore.Files.FileColumns.MEDIA_TYPE, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.DATE_TAKEN, MediaStore.MediaColumns.DATE_MODIFIED, MediaStore.MediaColumns.MIME_TYPE};
+        try (Cursor z = r.query(ContentUris.withAppendedId(MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL), nr), s, null, null, null)) {
+            if (z == null || !z.moveToFirst()) throw new IOException("Dieses Bild gibt es nicht mehr");
+            Aufnahme a = new Aufnahme();
+            a.id = nr;
+            a.video = z.getInt(0) == 3;
+            a.name = z.getString(1);
+            a.geaendert = z.getLong(3);
+            a.aufgenommen = z.isNull(2) || z.getLong(2) <= 0 ? a.geaendert * 1000 : z.getLong(2);
+            a.typ = z.getString(4);
+            return a;
+        }
+    }
+
+    /**
+     * Vergleicht Bilder mit der Prüfsumme, die Immich für sein Gegenstück meldet: [[Nummer, Prüfsumme, Kennung]].
+     * Was gleich ist, wird wie selbst hochgeladen gemerkt und kommt zurück. Geht auch ohne Verbindung zum Server.
+     */
+    static JSONArray verknuepfen(Context c, JSONArray l) throws JSONException {
+        Konto k = new Konto(c);
+        ContentResolver r = c.getContentResolver();
+        JSONArray o = new JSONArray();
+        for (int i = 0; i < l.length(); i++) {
+            JSONArray z = l.getJSONArray(i);
+            try {
+                Aufnahme a = aufnahme(r, z.getLong(0));
+                Uri u = a.uri();
+                if (!Immich.pruefsumme(() -> oeffne(r, u)).equals(z.getString(1))) continue;
+                k.merken(z.getString(0), a.geaendert, z.getString(1), z.getString(2));
+                o.put(z.getLong(0));
+            } catch (IOException | RuntimeException e) {
+                // Nicht lesbar, also gilt das Bild nicht als gleich
+            }
+        }
+        return o;
+    }
+
+    /** Welche dieser Bilder liegen Byte für Byte gleich auf Immich? Was sich nicht sicher sagen lässt, fehlt in der Antwort: [[Nummer, Kennung]] */
+    static JSONArray gleich(Context c, JSONArray ids) throws IOException, JSONException {
+        // Ohne dieses Recht entfernt Android den Aufnahmeort, die Prüfsummen könnten nie stimmen
+        if (c.checkSelfPermission(Manifest.permission.ACCESS_MEDIA_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            throw new IOException("Zum Vergleichen fehlt das Recht, den Aufnahmeort zu lesen");
+        }
+        Konto k = new Konto(c);
+        ContentResolver r = c.getContentResolver();
+        JSONObject stand = k.stand();
+        java.util.Map<String, String> summen = new java.util.LinkedHashMap<>();
+        for (int i = 0; i < ids.length(); i++) {
+            String nr = String.valueOf(ids.getLong(i));
+            try {
+                Aufnahme a = aufnahme(r, ids.getLong(i));
+                JSONArray alt = stand.optJSONArray(nr);
+                Uri u = a.uri();
+                summen.put(nr, alt != null && alt.optLong(0) == a.geaendert ? alt.getString(1) : Immich.pruefsumme(() -> oeffne(r, u)));
+            } catch (IOException | RuntimeException e) {
+                // Nicht lesbar, also bleibt das Bild auf dem Handy
+            }
+        }
+        return k.immich().vorhanden(summen);
+    }
+
     /** Ein einzelnes Bild sofort hochladen, zum Beispiel für ein Album. Gibt die Kennung auf Immich zurück. */
     static String einzeln(Context c, long nr) throws IOException, JSONException {
         if (c.checkSelfPermission(Manifest.permission.ACCESS_MEDIA_LOCATION) != PackageManager.PERMISSION_GRANTED) {
@@ -145,17 +210,7 @@ public final class Hochladen extends JobService {
         }
         Konto k = new Konto(c);
         ContentResolver r = c.getContentResolver();
-        Aufnahme a = new Aufnahme();
-        String[] s = {MediaStore.Files.FileColumns.MEDIA_TYPE, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.DATE_TAKEN, MediaStore.MediaColumns.DATE_MODIFIED, MediaStore.MediaColumns.MIME_TYPE};
-        try (Cursor z = r.query(ContentUris.withAppendedId(MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL), nr), s, null, null, null)) {
-            if (z == null || !z.moveToFirst()) throw new IOException("Dieses Bild gibt es nicht mehr");
-            a.id = nr;
-            a.video = z.getInt(0) == 3;
-            a.name = z.getString(1);
-            a.geaendert = z.getLong(3);
-            a.aufgenommen = z.isNull(2) || z.getLong(2) <= 0 ? a.geaendert * 1000 : z.getLong(2);
-            a.typ = z.getString(4);
-        }
+        Aufnahme a = aufnahme(r, nr);
         JSONArray alt = k.stand().optJSONArray(String.valueOf(nr));
         if (alt != null && alt.optLong(0) == a.geaendert) return alt.getString(2);
         Uri u = a.uri();
@@ -180,7 +235,7 @@ public final class Hochladen extends JobService {
                     nochmal = laufen() && p.getJobId() != REGEL;
                 }
             } catch (IOException | JSONException | RuntimeException e) {
-                new Konto(this).p.edit().putString("fehler", String.valueOf(e.getMessage())).apply();
+                new Konto(this).p.edit().putString("fehler", Immich.klartext(e)).apply();
                 nochmal = p.getJobId() != REGEL;
             }
             if (!stopp) {
@@ -208,7 +263,6 @@ public final class Hochladen extends JobService {
         }
         Immich im = k.immich();
         ContentResolver r = getContentResolver();
-        int fertig = 0;
         int probleme = 0;
         String letzter = null;
         boolean nochmal = false;
@@ -216,6 +270,11 @@ public final class Hochladen extends JobService {
         List<Aufnahme> liste = offene(this, k);
         java.util.Set<String> hinten = k.hinten();
         liste.sort(java.util.Comparator.comparing(a -> hinten.contains(String.valueOf(a.id))));
+        // Ohne Server gar nicht erst grosse Dateien für die Prüfsumme lesen
+        if (!liste.isEmpty() && !im.erreichbar()) {
+            weg = nochmal = true;
+            liste.clear();
+        }
         Lauf l = new Lauf();
         for (Aufnahme a : liste) l.summe += a.groesse;
         l.gesamt = liste.size();
@@ -248,11 +307,12 @@ public final class Hochladen extends JobService {
                     synchronized (FERTIG) {
                         FERTIG.put(new JSONArray().put(a.id).put(id));
                     }
-                    fertig++;
+                    // Gleich zählen: Android kann die App mitten im Hochladen beenden
+                    k.p.edit().putInt("anzahl", k.p.getInt("anzahl", 0) + 1).putLong("zuletzt", System.currentTimeMillis()).apply();
                 } catch (Immich.Fehler e) {
                     if (e.code == 401 || e.code == 403) throw e;
                     probleme++;
-                    letzter = e.getMessage();
+                    letzter = Immich.klartext(e);
                 } catch (java.io.FileNotFoundException | SecurityException e) {
                     probleme++;
                     letzter = "Eine Datei war nicht lesbar";
@@ -273,10 +333,8 @@ public final class Hochladen extends JobService {
             }
         } finally {
             lauf = null;
-            if (fertig > 0) k.p.edit().putInt("anzahl", k.p.getInt("anzahl", 0) + fertig).apply();
         }
         android.content.SharedPreferences.Editor e = k.p.edit();
-        if (!weg || fertig > 0) e.putLong("zuletzt", System.currentTimeMillis());
         if (weg) e.putString("fehler", "Immich ist nicht erreichbar. Der Rest folgt von selbst, sobald die Verbindung wieder steht.");
         else if (probleme > 0) e.putString("fehler", (probleme == 1 ? "Eine Datei wurde" : probleme + " Dateien wurden") + " nicht hochgeladen. " + letzter);
         else e.remove("fehler");
