@@ -10,6 +10,7 @@ Wir arbeiten zu zweit an der App. Hier steht, wer wann was gemacht hat, das Neue
 
 | Datum | Wer | Was |
 |---|---|---|
+| 25.12.2026 | Dirk | GitHub kann die Version zum Verteilen bauen und signieren (Ablauf «Freigabe»), der Schlüssel kommt als Secret dazu |
 | 25.12.2026 | Dirk | Version 1.8 (Code 9) zum Verteilen |
 | 25.12.2026 | Dirk | Hochladen: Auch nach einem sehr kurzen Upload stehen Zeit und Anzahl gleich richtig in den Einstellungen |
 | 25.12.2026 | Dirk | Hochladen: Nach dem Einschalten steht keine alte Fehlermeldung mehr da, die Gesamtzahl stimmt auch, wenn die App mittendrin geschlossen wird, und «Zuletzt hochgeladen» ändert sich nur, wenn wirklich etwas ankam |
@@ -62,6 +63,19 @@ So wird er eingerichtet:
 2. `signatur.properties.beispiel` nach `signatur.properties` kopieren und die Passwörter eintragen.
 
 Git ignoriert beide Dateien. Ohne sie wird die Release-Version nicht signiert.
+
+### Von GitHub signieren lassen
+Der Ablauf «Freigabe» (`.github/workflows/freigabe.yml`) baut die Version zum Verteilen, signiert sie, vergleicht das Zertifikat mit dem der bisherigen App und legt die APK unter «Releases» ab. Er läuft nur von Hand auf `main` oder mit einem Tag wie `v1.8`, nie bei Pull Requests.
+
+Einmal einrichten, unter «Settings», «Secrets and variables», «Actions», «New repository secret»:
+1. Schlüssel in die Zwischenablage kopieren, in PowerShell mit dem Pfad zur eigenen Datei: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\Pfad\zu\nacht.jks")) | Set-Clipboard`
+2. Secret `NACHT_JKS_BASE64` anlegen und einfügen.
+3. Secret `NACHT_PASSWORT` anlegen und das Passwort des Schlüssels einfügen, direkt im Browser und nicht in einem Befehl.
+4. Danach etwas anderes kopieren und bei eingeschaltetem Zwischenablageverlauf (Windows-Taste und V) beide Einträge löschen.
+
+GitHub zeigt Secrets nie wieder an, darum bleibt eine eigene Kopie des Schlüssels an einem sicheren Ort nötig. Wer Schreibrecht am Repository hat, kann einen Ablauf schreiben, der die Secrets ausliest.
+
+Neue Version: `versionCode` und `versionName` in `app/build.gradle` erhöhen, in `main` übernehmen, dann «Actions», «Freigabe», «Run workflow».
 
 ## Aufbau
 - `MainActivity.java`: Fenster, Rechte, Teilen, Zurück-Taste
