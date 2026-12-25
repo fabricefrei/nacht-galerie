@@ -10,7 +10,7 @@ on:
         type: boolean
         default: false
       probe:
-        description: Probelauf auf jedem Zweig, legt nur einen Entwurf ab
+        description: Probelauf auf jedem Zweig, die APK liegt danach nur beim Lauf und nicht unter Releases
         type: boolean
         default: false
   push:
@@ -121,15 +121,20 @@ jobs:
             echo "::error::Falscher Schlüssel oder Nachweis, diese Version liesse sich nicht über die bisherige installieren"; exit 1
           fi
 
+      - name: Probe beim Lauf ablegen
+        if: inputs.probe
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: probe
+          path: nacht-galerie-*.apk
+          retention-days: 7
+          if-no-files-found: error
+
       - name: Unter Releases ablegen
+        if: ${{ !inputs.probe }}
         env:
           GH_TOKEN: ${{ github.token }}
           V: ${{ steps.version.outputs.v }}
-          PROBE: ${{ inputs.probe }}
         run: |
-          if [ "$PROBE" = true ]; then
-            gh release create "probe-$V" "nacht-galerie-$V.apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "Probe $V" --notes "Nur zum Testen, danach löschen."
-            exit 0
-          fi
           gh release create "v$V" "nacht-galerie-$V.apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Nacht Galerie $V" --notes "Auf dem Handy öffnen und über die bisherige Version installieren. Was neu ist, steht im Verlauf in LIESMICH.md."

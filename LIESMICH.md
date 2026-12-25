@@ -11,6 +11,7 @@ Wir arbeiten zu zweit an der App. Hier steht, wer wann was gemacht hat, das Neue
 | Datum | Wer | Was |
 |---|---|---|
 | 25.12.2026 | Dirk | Version 1.9 (Code 15): Bedienung nach Best Practices überarbeitet. Bildinformationen über ein einziges i oder Hochwischen, unten dafür «Album». Editor mit fünf Gruppen (Zuschnitt, Licht, Farbe, Filter, Werkzeuge) ohne Schieben, auch im Querformat. Suche zeigt beim Öffnen nur noch das zuletzt Gesuchte, alles Weitere steckt im Filterknopf. Menü mit drei Punkten statt blauem Plus, geteilt in Aufräumen und Einstellungen. Auswahl mit Anzahl und X oben. Speicherort als Filterknopf, Rückblicke niedriger, Favoriten und Papierkorb oben unter «Alben». Schriftgrösse des Handys gilt auch in der App, Knöpfe mindestens 48 Punkte. Vergrösserte Bilder sind beim Verschieben überall gleich scharf und gleiten beim Loslassen aus. Nach dem Drehen des Handys stimmt die Übersicht wieder. Beim Bearbeiten von Videos sind Schneiden und Farben getrennt, so bleibt mehr vom Video zu sehen |
+| 25.12.2026 | Dirk | Probelauf der «Freigabe» legt nichts mehr unter «Releases» ab |
 | 25.12.2026 | Dirk | Neuer Signaturschlüssel. Der alte bestätigt ihn einmal (`signatur/nachweis.bin`), darum lässt sich die App ohne Deinstallieren über die bisherige installieren |
 | 25.12.2026 | Dirk | Ablauf «Freigabe» kann nur den Schlüssel prüfen, ohne etwas zu bauen |
 | 25.12.2026 | Dirk | Version 1.8.2 (Code 11): Beim Zoomen im Raster bleibt das Bild unter den Fingern sichtbar, die Liste springt nicht mehr an eine andere Stelle |
@@ -73,7 +74,7 @@ Wer trotzdem selbst eine Release-Version signieren will, richtet ihn so ein:
 Git ignoriert beide Dateien. Ohne sie wird die Release-Version nicht signiert.
 
 ### Von GitHub signieren lassen
-Der Ablauf «Freigabe» (`.github/workflows/freigabe.yml`) baut die Version zum Verteilen, signiert sie, prüft Zertifikat und Nachweis und legt die APK unter «Releases» ab. Er läuft nur von Hand auf `main` oder mit einem Tag wie `v1.8`, nie bei Pull Requests. Mit dem Häkchen «Probelauf» geht es auf jedem Zweig, die APK liegt dann nur als Entwurf unter «Releases».
+Der Ablauf «Freigabe» (`.github/workflows/freigabe.yml`) baut die Version zum Verteilen, signiert sie, prüft Zertifikat und Nachweis und legt die APK unter «Releases» ab. Er läuft nur von Hand auf `main` oder mit einem Tag wie `v1.8`, nie bei Pull Requests. Mit dem Häkchen «Probelauf» geht es auf jedem Zweig, die APK liegt dann sieben Tage beim Lauf unter «Artifacts» und nicht unter «Releases».
 
 Einmal einrichten, unter «Settings», «Secrets and variables», «Actions», «New repository secret»:
 1. Schlüssel in die Zwischenablage kopieren, in PowerShell mit dem Pfad zur eigenen Datei: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\Pfad\zu\nacht.jks")) | Set-Clipboard`
