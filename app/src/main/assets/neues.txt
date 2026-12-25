@@ -1,0 +1,1 @@
+Neue Versionen meldet die App jetzt selbst und installiert sie mit einem Tipp.

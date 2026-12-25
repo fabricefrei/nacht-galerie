@@ -306,6 +306,10 @@ public class MainActivity extends Activity implements Medien.Fenster {
             case "osm":
                 runOnUiThread(() -> starte(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.openstreetmap.org/copyright"))));
                 return true;
+            case "installieren":
+                runOnUiThread(() -> starte(new Intent(Intent.ACTION_VIEW).setDataAndType(uris.get(0), "application/vnd.android.package-archive")
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK)));
+                return true;
             case "kamera":
                 runOnUiThread(() -> starte(new Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)));
                 return true;

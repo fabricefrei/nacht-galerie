@@ -10,6 +10,7 @@ Wir arbeiten zu zweit an der App. Hier steht, wer wann was gemacht hat, das Neue
 
 | Datum | Wer | Was |
 |---|---|---|
+| 25.12.2026 | Dirk | Version 1.10 (Code 17): Die App meldet neue Versionen über den Fotos, zeigt, was neu ist, und installiert sie nach einer kurzen Rückfrage von Android. Sie holt sie von GitHub, solange das Repository öffentlich ist, sonst vom Projekte-Dashboard im eigenen Tailnet. Unter «App-Version» im Menü lässt sich auch von Hand suchen |
 | 25.12.2026 | Dirk | Version 1.9 (Code 16): Bedienung nach Best Practices überarbeitet. Bildinformationen über ein einziges i oder Hochwischen, unten dafür «Album». Editor mit fünf Gruppen (Zuschnitt, Licht, Farbe, Filter, Werkzeuge) ohne Schieben, auch im Querformat. Suche zeigt beim Öffnen nur noch das zuletzt Gesuchte, alles Weitere steckt im Filterknopf. Menü mit drei Punkten statt blauem Plus, geteilt in Aufräumen und Einstellungen. Auswahl mit Anzahl und X oben. Speicherort als Filterknopf, Rückblicke niedriger, Favoriten und Papierkorb oben unter «Alben». Schriftgrösse des Handys gilt auch in der App, Knöpfe mindestens 48 Punkte. Vergrösserte Bilder sind beim Verschieben überall gleich scharf und gleiten beim Loslassen aus. Nach dem Drehen des Handys stimmt die Übersicht wieder. Beim Bearbeiten von Videos sind Schneiden und Farben getrennt, so bleibt mehr vom Video zu sehen, und Anfang, Ende und neue Länge stehen dabei |
 | 25.12.2026 | Dirk | Probelauf der «Freigabe» legt nichts mehr unter «Releases» ab |
 | 25.12.2026 | Dirk | Neuer Signaturschlüssel. Der alte bestätigt ihn einmal (`signatur/nachweis.bin`), darum lässt sich die App ohne Deinstallieren über die bisherige installieren |
@@ -88,7 +89,14 @@ GitHub zeigt Secrets nie wieder an, darum bleibt eine eigene Kopie des Schlüsse
 
 Wird je wieder ein neuer Schlüssel nötig: Mit `apksigner rotate --in signatur/nachweis.bin` den bisherigen den neuen bestätigen lassen, dann `FINGERABDRUCK` im Ablauf und die Secrets anpassen. Nie einfach nur den Schlüssel tauschen, sonst müssten alle die App deinstallieren.
 
-Neue Version: `versionCode` und `versionName` in `app/build.gradle` erhöhen, in `main` übernehmen, dann «Actions», «Freigabe», «Run workflow».
+Neue Version: `versionCode` und `versionName` in `app/build.gradle` erhöhen, in `app/src/main/assets/neues.txt` ersetzen, was neu ist (eine Zeile je Punkt, die App zeigt es beim Update), in `main` übernehmen, dann «Actions», «Freigabe», «Run workflow».
+
+### Updates in der App
+Die App sucht beim Öffnen höchstens alle drei Stunden nach einer neuen Version, ab Version 1.10. Ältere muss man einmal von Hand aktualisieren.
+- **Repository öffentlich**: Sie nimmt das neueste Release von GitHub, niemand muss etwas einstellen.
+- **Repository privat**: GitHub gibt ohne Anmeldung nichts heraus. Dann holt die App die Version vom Projekte-Dashboard, wenn unter «App-Version», «Updates vom Dashboard» seine Adresse steht und das Handy mit Tailscale verbunden ist. Das Projekt braucht im Dashboard die Adresse dieses Repositorys, und das GitHub-Token auf dem NAS muss es lesen dürfen.
+
+Angeboten wird nur eine Version, die zur App gehört, neuer ist und denselben oder einen im Nachweis bestätigten Schlüssel hat.
 
 ## Aufbau
 - `MainActivity.java`: Fenster, Rechte, Teilen, Zurück-Taste
@@ -96,6 +104,7 @@ Neue Version: `versionCode` und `versionName` in `app/build.gradle` erhöhen, in
 - `Video.java`: Schnitt und Farben in eine neue Videodatei rechnen (Media3)
 - `Angaben.java`: Ort und Kameradaten vor dem Teilen entfernen
 - `Immich.java`, `Konto.java`, `Hochladen.java`: Server, Einstellungen, Hochladen im Hintergrund
+- `Neuerung.java`, `assets/neuerung.js`, `assets/neues.txt`: neue Versionen der App suchen, laden und Android zum Installieren geben
 - `Sicherung.java`, `assets/sicherung.js`: Favoriten, Stichworte, Alben und Bearbeitungswerte sichern und wiederherstellen
 - `assets/stichworte.js`: Stichworte mit den Tags von Immich abgleichen
 - `assets/raster.js`: Bilder je Zeile, Auswählen durch Ziehen
