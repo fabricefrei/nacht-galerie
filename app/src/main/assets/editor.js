@@ -178,13 +178,15 @@ const fuell=r=>{const a=+r.min,z=+r.max,o=r.dataset.o===undefined?a:+r.dataset.o
 const rad=(id,min,max,v,o={})=>{const st=o.st||1,px=o.px||3.4,sk=o.sk||5,n=[];for(let k=min;k<=max+.001;k+=sk)n.push(`<i data-v="${k}" class="${k===0?'o':Math.round(k/sk)%(o.gr||5)===0?'z':''}" style="left:${k*px}px"></i>`);return`<div class="rad" data-px="${px}" data-null="${o.nul??0}"><div class="rsk"><div class="st">${n.join('')}${o.farbe?`<u style="left:${min*px}px;width:${(max-min)*px}px;background:linear-gradient(90deg,${o.farbe})"></u>`:''}</div></div><span class="rmi">${ic('minus')}</span><span class="rpl">${ic('plus')}</span><div class="na"></div><div class="za"></div><input id="${id}" type="range" min="${min}" max="${max}" step="${st}" value="${v}" aria-label="${o.name||'Wert'}"></div>`};
 function radAn(id,txt,f){const r=$('#'+id);if(!r)return;const b=r.parentNode,px=+b.dataset.px,nul=+b.dataset.null,sk=b.querySelector('.st'),za=b.querySelector('.za'),I=[...sk.querySelectorAll('i')];let alt=+r.value;const name=r.getAttribute('aria-label');
 const mal=()=>{const v=+r.value;sk.style.transform=`translateX(${-v*px}px)`;I.forEach(i=>{const k=+i.dataset.v;i.classList.toggle('f',v>nul?k>nul&&k<=v:k<nul&&k>=v)});za.innerHTML=(name==='Wert'?'':name+' ')+txt(v)+(v!==nul?ic('undo',17):'');b.classList.toggle('min',v<=+r.min);b.classList.toggle('max',v>=+r.max)};mal();
-const setz=v=>{v=Math.max(+r.min,Math.min(+r.max,v));const s=+r.step;v=+(Math.round(v/s)*s).toFixed(2);if(v===+r.value)return;if(v===nul&&navigator.vibrate)navigator.vibrate(8);r.value=v;mal();f(v)};r.oninput=()=>{mal();f(+r.value)};r.onchange=()=>merk();
+const setz=v=>{v=Math.max(+r.min,Math.min(+r.max,v));const s=+r.step;v=+(Math.round(v/s)*s).toFixed(2);if(v===+r.value)return;if(v===nul&&navigator.vibrate)navigator.vibrate(15);r.value=v;mal();f(v)};r.oninput=()=>{mal();f(+r.value)};r.onchange=()=>merk();
 /* Ein Zug: an, zug, aus, weg. Gebraucht vom Bedienfeld und vom Bild, die Skala folgt immer dem Finger */
-const nulNah=5/px;let g=null;ED.rad={
+let g=null;ED.rad={
 an(x){g={x,v0:+r.value,v:+r.value,los:false,alt:x,ruhe:null,t:performance.now()}},
 zug(x){if(!g)return;const t=performance.now();if(!g.los){if(Math.abs(x-g.x)<6)return;/* Ab hier zählt der Weg, damit nichts springt */g.los=true;g.x=g.alt=x;g.t=t;return}
 /* Wo der Finger zuletzt stillhielt, für das Loslassen merken */if(Math.abs(x-g.alt)>1){if(t-g.t>150)g.ruhe={v:+r.value,x:g.alt,t};g.alt=x;g.t=t}
-let v=g.v-(x-g.x)/px;if(Math.abs(v-nul)<nulNah&&Math.abs(g.v-nul)>nulNah)v=nul;setz(v)},
+/* Bei 0 einrasten: Ab 8 Punkten Abstand zieht es hinein, dann hält es, bis der Finger 18 Punkte weiter ist. Danach geht es ohne Sprung ab 0 weiter, so bleiben auch kleine Werte erreichbar */
+if(g.fest!=null){const d=x-g.fest;if(Math.abs(d)<18)return;g.x=g.fest+Math.sign(d)*18;g.v=g.l=nul;g.fest=null;g.nah=false}
+let v=g.v-(x-g.x)/px;const w=Math.abs(v-nul)*px;if(w>12)g.nah=true;if(g.nah&&w<8||(v-nul)*((g.l??g.v)-nul)<0){v=nul;g.fest=x}g.l=v;setz(v)},
 /* Beim Abheben rollt der Finger oft noch ein Stück, das zählt nicht */
 aus(){if(!g)return false;const q=g,h=q.ruhe;g=null;if(h&&performance.now()-h.t<120&&Math.abs(q.alt-h.x)<9)setz(h.v);if(q.los)merk();return q.los},
 weg(){if(g){const v=g.v0;g=null;setz(v)}},schritt(n){setz(+r.value+n*r.step);merk()},null(){setz(nul);merk()},text:()=>za.textContent}}
