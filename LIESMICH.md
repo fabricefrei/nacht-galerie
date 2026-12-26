@@ -10,6 +10,7 @@ Wir arbeiten zu zweit an der App. Hier steht, wer wann was gemacht hat, das Neue
 
 | Datum | Wer | Was |
 |---|---|---|
+| 26.12.2026 | Dirk | Signaturschlüssel besser geschützt: Der Ablauf «Freigabe» bekommt ihn nur noch auf `main` und nach Dirks Ja (Umgebung «freigabe»). Setzt ein öffentliches Repository voraus |
 | 26.12.2026 | Dirk | `dashboard.json` mit Titelbild und Screenshots für das Projekte-Dashboard, dazu die Regeln zum Nachführen in `AGENTS.md`. An der App ändert sich nichts |
 | 26.12.2026 | Dirk | Alles zur Version 1.12 in einem Pull Request zusammengeführt. In der Suche wählt «Alle» nur die Treffer, die Vorschläge von Immich bleiben getrennt darunter. Das Feld für Stichworte bleibt über der Tastatur, die Vorschauen im Bilderstreifen kommen nach einem Netzausfall gleich nach, und eine geänderte Anzeigegrösse schneidet die Seite nicht mehr ab. Fotos bleiben beim schnellen Blättern mit ihrer Vorschau hinterlegt, damit nichts schwarz aufblitzt |
 | 26.12.2026 | Dirk | Befunde aus dem gründlichen Test behoben: «Fotos», «Alben» und verschachtelte Alben öffnen beim Zurückkommen und Drehen an der gleichen Stelle. Ein Abgleich hält das Scrollen nicht mehr an, der ausgeblendete Scrollgriff fängt keine Tipps mehr ab. Teilen ohne Ort behält HDR, unverändert Geteiltes von Immich hinterlässt keine Kopie. Vergrösserte Bilder stimmen nach dem Drehen, beim Video fragt die App vor dem Verwerfen, quer bleibt es neben den Reglern sichtbar. Suchtreffer lassen sich durch langes Drücken auswählen. Bei langsamem oder fehlendem Server steht, worauf man wartet oder was fehlt |
@@ -84,9 +85,9 @@ Wer trotzdem selbst eine Release-Version signieren will, richtet ihn so ein:
 Git ignoriert beide Dateien. Ohne sie wird die Release-Version nicht signiert.
 
 ### Von GitHub signieren lassen
-Der Ablauf «Freigabe» (`.github/workflows/freigabe.yml`) baut die Version zum Verteilen, signiert sie, prüft Zertifikat und Nachweis und legt die APK unter «Releases» ab. Er läuft nur von Hand auf `main` oder mit einem Tag wie `v1.8`, nie bei Pull Requests. Mit dem Häkchen «Probelauf» geht es auf jedem Zweig, die APK liegt dann sieben Tage beim Lauf unter «Artifacts» und nicht unter «Releases».
+Der Ablauf «Freigabe» (`.github/workflows/freigabe.yml`) baut die Version zum Verteilen, signiert sie, prüft Zertifikat und Nachweis und legt die APK unter «Releases» ab. Er läuft nur von Hand auf `main` oder mit einem Tag wie `v1.8`, nie bei Pull Requests. Mit dem Häkchen «Probelauf» liegt die APK sieben Tage beim Lauf unter «Artifacts» und nicht unter «Releases».
 
-Einmal einrichten, unter «Settings», «Secrets and variables», «Actions», «New repository secret»:
+Einmal einrichten, unter «Settings», «Environments», `freigabe`: «Required reviewers» mit Dirk einschalten, «Prevent self-review» und «Allow administrators to bypass» ausschalten, unter «Deployment branches and tags» nur den Zweig `main` und Tags `v*` erlauben. Danach dort unter «Environment secrets»:
 1. Schlüssel in die Zwischenablage kopieren, in PowerShell mit dem Pfad zur eigenen Datei: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\Pfad\zu\nacht.jks")) | Set-Clipboard`
 2. Secret `NACHT_JKS_BASE64` anlegen und einfügen.
 3. Secret `NACHT_PASSWORT` anlegen und das Passwort des Schlüssels einfügen, direkt im Browser und nicht in einem Befehl.
@@ -94,7 +95,7 @@ Einmal einrichten, unter «Settings», «Secrets and variables», «Actions», �
 
 Ob beides stimmt, zeigt «Actions», «Freigabe», «Run workflow» mit dem Häkchen «Nur den Schlüssel prüfen»: Das baut nichts und nennt nur den Fingerabdruck.
 
-GitHub zeigt Secrets nie wieder an, darum bleibt eine eigene Kopie des Schlüssels an einem sicheren Ort nötig. Wer Schreibrecht am Repository hat, kann einen Ablauf schreiben, der die Secrets ausliest.
+GitHub zeigt Secrets nie wieder an, darum bleibt eine eigene Kopie des Schlüssels an einem sicheren Ort nötig. Die beiden Secrets gehören nur in die Umgebung, nicht unter «Repository secrets»: Dort könnte jede Person mit Schreibrecht sie mit einem eigenen Ablauf auslesen. In der Umgebung wartet jeder Lauf auf das Ja von Dirk («Review deployments»). Nur Läufe bestätigen, die man selbst gestartet hat.
 
 Wird je wieder ein neuer Schlüssel nötig: Mit `apksigner rotate --in signatur/nachweis.bin` den bisherigen den neuen bestätigen lassen, dann `FINGERABDRUCK` im Ablauf und die Secrets anpassen. Nie einfach nur den Schlüssel tauschen, sonst müssten alle die App deinstallieren.
 
