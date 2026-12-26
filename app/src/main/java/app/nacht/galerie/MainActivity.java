@@ -50,6 +50,8 @@ public class MainActivity extends Activity implements Medien.Fenster {
     private HdrSteuerung hdr;
     private String raender = "";
     private boolean gefragt;
+    private int dichte;
+    private Rect fenster;
     private final List<Uri> fremde = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     private final ContentObserver beobachter = new ContentObserver(haupt) {
@@ -74,6 +76,8 @@ public class MainActivity extends Activity implements Medien.Fenster {
             return;
         }
         web = new WebView(this);
+        dichte = getResources().getConfiguration().densityDpi;
+        fenster = getWindowManager().getCurrentWindowMetrics().getBounds();
         // Durchsichtig, damit an der Stelle eines HDR-Fotos die Fläche darunter zu sehen ist
         web.setBackgroundColor(Color.TRANSPARENT);
         web.addJavascriptInterface(hdr, "Hdr");
@@ -135,7 +139,15 @@ public class MainActivity extends Activity implements Medien.Fenster {
     @Override
     public void onConfigurationChanged(Configuration c) {
         super.onConfigurationChanged(c);
-        if (web != null) web.getSettings().setTextZoom(schrift(c));
+        if (web == null) return;
+        web.getSettings().setTextZoom(schrift(c));
+        // Andere Anzeigegrösse bei gleichem Fenster: Die WebView rechnet mit der alten Breite weiter und schneidet rechts ab.
+        // Ändert sich auch das Fenster, etwa beim Aufklappen, passt sie sich selbst an.
+        Rect jetzt = getWindowManager().getCurrentWindowMetrics().getBounds();
+        boolean neu = c.densityDpi != dichte && jetzt.equals(fenster);
+        dichte = c.densityDpi;
+        fenster = jetzt;
+        if (neu) recreate();
     }
 
     /** Was eine andere App von der Galerie will: ein Bild zeigen, bearbeiten oder auswählen lassen. */

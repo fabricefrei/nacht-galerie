@@ -5,3 +5,4 @@ HDR-Fotos leuchten auch beim Vergrössern und Verschieben, und HDR-Bilder im For
 Nach schnellem Wischen reagiert die App sofort auf den nächsten Tipp, und die Suche zeigt, wenn Immich noch sucht.
 Fotos und Alben öffnen wieder dort, wo du zuletzt warst, und Suchtreffer lassen sich durch langes Drücken auswählen.
 Teilst du ein HDR-Foto ohne Ort und Kameradaten, bleibt es HDR.
+Mit mir geteilte Fotos und Alben von Immich lassen sich unter «Allgemein» ausblenden, und die Suche findet «mit mir geteilt».
