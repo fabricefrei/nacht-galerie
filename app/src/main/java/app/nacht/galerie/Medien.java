@@ -61,7 +61,7 @@ final class Medien implements MiniServer.Quelle {
         this.k = k.getApplicationContext();
         this.r = k.getContentResolver();
         this.fenster = fenster;
-        karte = new Kacheln("https://tile.openstreetmap.org", "NachtGalerie/1.9 (private Galerie-App fuer Android)", new File(this.k.getCacheDir(), "karte"));
+        karte = new Kacheln("https://tile.openstreetmap.org", "NachtGalerie/" + Neuerung.version(this.k) + " (Galerie-App fuer Android)", new File(this.k.getCacheDir(), "karte"));
         new Thread(() -> karte.aufraeumen(120_000_000L), "karte").start();
     }
 
@@ -118,6 +118,8 @@ final class Medien implements MiniServer.Quelle {
             }
             case "hdr":
                 return post ? MiniServer.Antwort.json("{\"ok\":" + hdr(t.length > 1 ? t[1] : "", f) + "}") : null;
+            case "update":
+                return update(t.length > 1 ? t[1] : "", post ? lesen(inhalt) : null);
             case "offline":
                 return MiniServer.Antwort.json(offline(post ? lesen(inhalt) : null));
             case "ordnen":
@@ -126,6 +128,21 @@ final class Medien implements MiniServer.Quelle {
                 return post ? MiniServer.Antwort.json("{\"ok\":" + tu(t[1], text(inhalt)) + "}") : null;
             default:
                 return seite(pfad.isEmpty() ? "index.html" : pfad);
+        }
+    }
+
+    private MiniServer.Antwort update(String was, JSONObject q) throws Exception {
+        Neuerung n = new Neuerung(k);
+        try {
+            if (q != null) {
+                if (was.equals("pruefen")) n.pruefen();
+                else if (was.equals("spaeter")) n.spaeter();
+                else if (was.equals("installieren")) fenster.anfrage("installieren", java.util.Collections.singletonList(n.uri()));
+                else return null;
+            }
+            return MiniServer.Antwort.json(n.stand());
+        } catch (IOException | JSONException | RuntimeException e) {
+            return MiniServer.Antwort.fehler(502, Neuerung.klartext(e));
         }
     }
 

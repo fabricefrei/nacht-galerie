@@ -1,0 +1,2 @@
+Neue Versionen meldet die App jetzt selbst und installiert sie mit einem Tipp.
+Regler beim Bearbeiten sind leichter zu bedienen: Wische waagrecht über das Foto oder tippe auf Minus und Plus.

@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
+    <!-- Neue Versionen der App selbst, siehe Neuerung.java. Android fragt jedes Mal nach -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
@@ -87,7 +89,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Gibt Kopien ohne Ort und Kameradaten an die App weiter, mit der geteilt wird -->
+        <!-- Gibt Kopien ohne Ort und Kameradaten an die App weiter, mit der geteilt wird, und neue Versionen an Android -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.teilen"

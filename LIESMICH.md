@@ -10,6 +10,8 @@ Wir arbeiten zu zweit an der App. Hier steht, wer wann was gemacht hat, das Neue
 
 | Datum | Wer | Was |
 |---|---|---|
+| 26.12.2026 | Dirk | Regler im Bildeditor leichter zu bedienen: Waagrecht über das Bild wischen verstellt den gewählten Regler, die Fläche rund um die Skala greift auch, Minus und Plus ändern um einen Schritt. Bei 0 rasten die Regler spürbar ein. Abheben des Fingers und versehentliches Antippen verstellen nichts mehr. Bei «Dicke» und «Grösse» zieht die ganze Zeile. Ziehen ab Minus oder Plus löst die Zurück-Geste nicht aus. Im Querformat sind in den Unteransichten alle Zeilen zu sehen. RAW-Belichtung zeigt nahe 0 nicht mehr «-0,0 EV» |
+| 25.12.2026 | Dirk | Version 1.10 (Code 17): Die App meldet neue Versionen über den Fotos, zeigt, was neu ist, und installiert sie nach einer kurzen Rückfrage von Android. Sie holt sie aus den Releases auf GitHub, dafür muss das Repository öffentlich sein. Unter «App-Version» im Menü lässt sich auch von Hand suchen. Bringt Obtainium die Updates, meldet die App selbst keine. Nach dem Schliessen eines Fotos am Bildschirmrand springt die Liste nicht mehr, und nach dem Weiterwischen zu einem Video geht sie jetzt mit |
 | 25.12.2026 | Dirk | Version 1.9 (Code 16): Bedienung nach Best Practices überarbeitet. Bildinformationen über ein einziges i oder Hochwischen, unten dafür «Album». Editor mit fünf Gruppen (Zuschnitt, Licht, Farbe, Filter, Werkzeuge) ohne Schieben, auch im Querformat. Suche zeigt beim Öffnen nur noch das zuletzt Gesuchte, alles Weitere steckt im Filterknopf. Menü mit drei Punkten statt blauem Plus, geteilt in Aufräumen und Einstellungen. Auswahl mit Anzahl und X oben. Speicherort als Filterknopf, Rückblicke niedriger, Favoriten und Papierkorb oben unter «Alben». Schriftgrösse des Handys gilt auch in der App, Knöpfe mindestens 48 Punkte. Vergrösserte Bilder sind beim Verschieben überall gleich scharf und gleiten beim Loslassen aus. Nach dem Drehen des Handys stimmt die Übersicht wieder. Beim Bearbeiten von Videos sind Schneiden und Farben getrennt, so bleibt mehr vom Video zu sehen, und Anfang, Ende und neue Länge stehen dabei |
 | 25.12.2026 | Dirk | Probelauf der «Freigabe» legt nichts mehr unter «Releases» ab |
 | 25.12.2026 | Dirk | Neuer Signaturschlüssel. Der alte bestätigt ihn einmal (`signatur/nachweis.bin`), darum lässt sich die App ohne Deinstallieren über die bisherige installieren |
@@ -88,7 +90,14 @@ GitHub zeigt Secrets nie wieder an, darum bleibt eine eigene Kopie des Schlüsse
 
 Wird je wieder ein neuer Schlüssel nötig: Mit `apksigner rotate --in signatur/nachweis.bin` den bisherigen den neuen bestätigen lassen, dann `FINGERABDRUCK` im Ablauf und die Secrets anpassen. Nie einfach nur den Schlüssel tauschen, sonst müssten alle die App deinstallieren.
 
-Neue Version: `versionCode` und `versionName` in `app/build.gradle` erhöhen, in `main` übernehmen, dann «Actions», «Freigabe», «Run workflow».
+Neue Version: `versionCode` und `versionName` in `app/build.gradle` erhöhen, in `app/src/main/assets/neues.txt` ersetzen, was neu ist (eine Zeile je Punkt, die App zeigt es beim Update), in `main` übernehmen, dann «Actions», «Freigabe», «Run workflow».
+
+### Updates in der App
+Die App sucht beim Öffnen höchstens alle drei Stunden nach einer neuen Version, ab Version 1.10. Ältere muss man einmal von Hand aktualisieren. Sie nimmt das neueste Release von GitHub, niemand muss etwas einstellen. Solange das Repository privat ist, gibt GitHub ohne Anmeldung nichts heraus, dann meldet die App nichts. Seine Adresse steht nur in `Neuerung.java` (`REPO`).
+
+Wer lieber Obtainium nutzt: dort «App hinzufügen» wählen und die Adresse dieses Repositorys eintragen, die Voreinstellungen passen. Hat Obtainium, F-Droid oder ein ähnlicher Verwalter die App installiert, sucht und meldet sie selbst nichts, unter «App-Version» steht dann, woher die Updates kommen.
+
+Angeboten wird nur eine Version, die zur App gehört, neuer ist und denselben oder einen im Nachweis bestätigten Schlüssel hat.
 
 ## Aufbau
 - `MainActivity.java`: Fenster, Rechte, Teilen, Zurück-Taste
@@ -96,6 +105,7 @@ Neue Version: `versionCode` und `versionName` in `app/build.gradle` erhöhen, in
 - `Video.java`: Schnitt und Farben in eine neue Videodatei rechnen (Media3)
 - `Angaben.java`: Ort und Kameradaten vor dem Teilen entfernen
 - `Immich.java`, `Konto.java`, `Hochladen.java`: Server, Einstellungen, Hochladen im Hintergrund
+- `Neuerung.java`, `assets/neuerung.js`, `assets/neues.txt`: neue Versionen der App suchen, laden und Android zum Installieren geben
 - `Sicherung.java`, `assets/sicherung.js`: Favoriten, Stichworte, Alben und Bearbeitungswerte sichern und wiederherstellen
 - `assets/stichworte.js`: Stichworte mit den Tags von Immich abgleichen
 - `assets/raster.js`: Bilder je Zeile, Auswählen durch Ziehen
