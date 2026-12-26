@@ -10,7 +10,7 @@ on:
         type: boolean
         default: false
       probe:
-        description: Probelauf auf jedem Zweig, die APK liegt danach nur beim Lauf und nicht unter Releases
+        description: Probelauf auf main, die APK liegt danach nur beim Lauf und nicht unter Releases
         type: boolean
         default: false
   push:
@@ -34,6 +34,8 @@ jobs:
   schluessel:
     if: inputs.nur_schluessel
     runs-on: ubuntu-24.04
+    # Der Schlüssel liegt in dieser Umgebung. GitHub gibt ihn erst nach dem Ja von Dirk heraus.
+    environment: freigabe
     timeout-minutes: 5
     permissions: {}
     steps:
@@ -60,6 +62,7 @@ jobs:
   freigabe:
     if: ${{ !inputs.nur_schluessel && (inputs.probe || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) }}
     runs-on: ubuntu-24.04
+    environment: freigabe
     timeout-minutes: 30
     permissions:
       contents: write
