@@ -75,7 +75,7 @@ input[type=range]:active::-webkit-slider-thumb{transform:scale(1.15)}
 .rad .st u{position:absolute;bottom:-6px;height:3px;border-radius:2px}
 .rad .na{position:absolute;left:50%;top:32px;width:3px;height:30px;margin-left:-1.5px;border-radius:2px;background:#fff;box-shadow:0 0 0 3px #000}
 .rad .za{position:absolute;left:50%;top:0;transform:translateX(-50%);height:28px;display:flex;align-items:center;gap:5px;padding:0 10px;font-size:calc(18px*var(--k,1));font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}.rad .za svg{position:absolute;left:100%;color:#8CC5FF}
-#v.edi #bahn{bottom:auto;height:calc(100% - var(--vb,260px) - 8px)}.edi .ob,.edi .un{opacity:0;visibility:hidden}.sheet label.in.reg output{font-size:15px;color:var(--mut);text-align:right;font-variant-numeric:tabular-nums}.sheet .zt label.in.reg{grid-template-columns:72px 1fr 60px}.vl{padding:2px 16px 0;font-size:15px;color:var(--mut)}.sheet label.in.reg{display:grid;grid-template-columns:92px 1fr;align-items:center;padding:0 16px 2px}
+#v.edi #bahn{bottom:auto;height:calc(100% - var(--vb,260px) - 8px)}.edi .ob,.edi .un{opacity:0;visibility:hidden}.sheet label.in.reg output{font-size:15px;color:var(--mut);text-align:right;font-variant-numeric:tabular-nums}.sheet .zt label.in.reg{grid-template-columns:minmax(72px,max-content) 1fr minmax(60px,max-content)}.vl{padding:2px 16px 0;font-size:15px;color:var(--mut)}.sheet label.in.reg{display:grid;gap:0 10px;grid-template-columns:minmax(92px,max-content) 1fr;align-items:center;padding:0 16px 2px}
 .ruhe .ob,.ruhe .un{opacity:0}.ruhe .ob *,.ruhe .un *{pointer-events:none!important}
 #st{position:absolute;inset:0;z-index:7;background:#000;color:#fff}#st>img{width:100%;height:100%;object-fit:cover}#st .bal{position:absolute;left:12px;right:12px;top:10px;display:flex;gap:4px}#st .bal i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.35);overflow:hidden}#st .bal b{display:block;height:100%;background:#fff;width:0}
 #st h1{position:absolute;left:18px;right:80px;bottom:40px;font-size:32px;line-height:36px;text-shadow:0 1px 14px rgba(0,0,0,.7)}#st .l,#st .r{position:absolute;top:80px;bottom:0;width:35%}#st .l{left:0}#st .r{right:0;width:65%}#st .rund{position:absolute;right:12px;top:24px;background:rgba(20,20,22,.7)}
@@ -111,7 +111,7 @@ input[type=range]:active::-webkit-slider-thumb{transform:scale(1.15)}
 #toast{bottom:calc(92px + var(--ru))}#edi:not([hidden])~#toast{top:calc(62px + var(--ro))}
 #toast{padding-top:10px;padding-bottom:10px}.z .w{position:absolute;left:6px;top:6px;color:#fff;filter:drop-shadow(0 0 2px #000)}.sw{margin-left:auto;width:50px;height:30px;border-radius:15px;background:#48484A;position:relative;flex:none}.sw::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:12px;background:#fff;transition:transform .15s}.sw.an{background:var(--btn)}.sw.an::after{transform:translateX(20px)}
 .sheet input[type=password]{height:50px;padding:0 18px;border:0;border-radius:25px;background:var(--card);font-size:17px;width:100%}
-#griff{position:absolute;right:0;top:0;width:44px;height:52px;z-index:2;opacity:0;transition:opacity .25s;touch-action:none}#griff.da{opacity:1}#griff::after{content:"";position:absolute;right:5px;top:4px;width:6px;height:44px;border-radius:3px;background:#C9C9D0}
+#griff{position:absolute;right:0;top:0;width:44px;height:52px;z-index:2;opacity:0;transition:opacity .25s;touch-action:none}#griff:not(.da,.zieh){pointer-events:none}#griff.da{opacity:1}#griff::after{content:"";position:absolute;right:5px;top:4px;width:6px;height:44px;border-radius:3px;background:#C9C9D0}
 #griff span{display:none;position:absolute;right:52px;top:6px;padding:9px 16px;border-radius:20px;background:#2C2C2E;font-weight:600;white-space:nowrap}#griff.zieh span{display:block}#griff.zieh span:empty{display:none}
 
 
@@ -158,6 +158,7 @@ button{transition:transform .16s cubic-bezier(.2,.9,.25,1)}button:active{transfo
 .alb .person{text-align:center}.alb.reihe .person{width:84px}.person .c{border-radius:50%}.person b{font-size:14px}.alb.pers{grid-template-columns:repeat(3,1fr)}
 /* HDR: Das Foto zeichnet Android unter dieser Seite. Solange es zu sehen ist, ist alles darüber durchsichtig.
    Mit dunklem Farbschema malt der Browser sonst selbst einen dunklen Grund. */html.hdr{color-scheme:only light}html.hdr #app{color-scheme:dark}html.hdr,html.hdr body,html.hdr #app,html.hdr .grund{background:transparent!important}html.hdr #haupt,html.hdr #nav,html.hdr #kar{visibility:hidden!important}html.hdr .s.hd>*{opacity:0!important}
+/* Beim schnellen Wischen hinkt die Fläche etwas nach. Die Nachbarn decken sie darum ganz ab. */html.hdr .s:not(.hd){background:#000}
 #v #hdk{width:auto;padding:0 15px;font-size:14px;font-weight:600;white-space:nowrap}#hdk.laedt{opacity:.6}
 .d.st{display:flex;align-items:center;gap:3px}
 .txt{white-space:pre-wrap;user-select:text;-webkit-user-select:text;color:var(--fg)!important;font-size:17px!important;line-height:1.5}
@@ -186,6 +187,11 @@ svg{flex:none}.kopf .kl2{flex:1 1 88px;font-size:calc(26px*var(--k,1))}.kopf>div
 /* Der Titel der Unteransicht entfällt, «Zurück» steht neben der ersten Zeile. So passen alle Zeilen ohne Schieben */#edi #pan{gap:4px}#edi #pan.su{height:auto;padding-bottom:4px}#pan .pk{height:0;margin:0 0 -4px;z-index:1}#pan .pk b{display:none}#pan .pk button{top:2px}#pan .pk+*{margin-left:52px;padding-left:4px}#pan .rad{height:76px}#pan .rmi,#pan .rpl{top:28px}#pan .rad .st{top:32px}#pan .rad .na{top:28px}#pan .regl{min-height:48px}}
 @media(orientation:landscape) and (max-height:560px){
 /* Quer ist wenig Höhe da: ohne Bilderstreifen bleibt mehr vom Bild frei */#streif{display:none}.un{padding:26px 0 8px}.ob{padding-bottom:24px}}
+.ob{text-shadow:0 1px 3px rgba(0,0,0,.75)}
+.nixb{position:absolute;left:32px;right:32px;top:50%;transform:translateY(-50%);padding:14px 18px;border-radius:20px;background:rgba(20,20,22,.8);font-size:15px;line-height:1.4;text-align:center}
+@media(min-width:600px){.alb:not(.reihe,.pers){grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}}
+@media(orientation:landscape) and (max-height:560px){/* Video bearbeiten: das Blatt steht rechts, links bleibt das Video sichtbar */
+#blatt{--bb:min(384px,50%)}.sheet:has(.vtab){left:auto;width:var(--bb);height:100%;max-height:100%;padding-top:calc(16px + var(--ro));padding-right:var(--rr);border-radius:28px 0 0 28px}#v.edi #bahn{height:100%}#v.edi .s{padding-right:min(384px,50%)}#v.edi .play{left:calc(50% - min(192px,25%))}}
 @media(prefers-reduced-motion:reduce){img.n:not(.da){opacity:1}}
 </style>
 </head>

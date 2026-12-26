@@ -597,7 +597,7 @@ final class Medien implements MiniServer.Quelle {
                 return MiniServer.Antwort.json("{}");
             case "teilen":
                 Video.bereit();
-                auftrag(() -> teilenOhne(q.getJSONArray("l")));
+                auftrag(() -> teilenOhne(q.getJSONArray("l"), q.optBoolean("orig")));
                 return MiniServer.Antwort.json("{}");
             case "hoch":
                 auftrag(() -> Hochladen.einzeln(k, q.getLong("id")));
@@ -619,8 +619,12 @@ final class Medien implements MiniServer.Quelle {
         }
     }
 
-    /** Kopien ohne Ort, Kamera und Zeit anlegen und diese teilen. Die Originale bleiben unverändert. */
-    private String teilenOhne(JSONArray l) throws Exception {
+    /**
+     * Kopien ohne Ort, Kamera und Zeit anlegen und diese teilen. Die Originale bleiben unverändert.
+     *
+     * @param orig alles unverändert teilen. Nur was allein auf Immich liegt, braucht dann eine Kopie.
+     */
+    private String teilenOhne(JSONArray l, boolean orig) throws Exception {
         File alle = new File(k.getCacheDir(), "teilen");
         // Die andere App liest vielleicht noch, darum bleiben die Kopien einen Tag liegen
         File[] frueher = alle.listFiles();
@@ -637,6 +641,21 @@ final class Medien implements MiniServer.Quelle {
             JSONArray z = l.getJSONArray(i);
             String id = z.getString(0);
             boolean video = z.getInt(1) == 1;
+            if (orig) {
+                if (Video.abgebrochen()) throw new Video.Abgebrochen();
+                if (!id.startsWith("i")) {
+                    fertig.add(uri(id, java.util.Collections.singletonMap("vid", video ? "1" : "0")));
+                    continue;
+                }
+                String n = z.getString(2).replaceAll("[/\\\\]", "_");
+                int p = n.lastIndexOf('.');
+                File f = frei(ordner, p > 0 ? n.substring(0, p) : n, p > 0 ? n.substring(p + 1) : video ? "mp4" : "jpg");
+                try (OutputStream o = new FileOutputStream(f)) {
+                    new Konto(k).immich().laden(id.substring(1), o);
+                }
+                fertig.add(androidx.core.content.FileProvider.getUriForFile(k, k.getPackageName() + ".teilen", f));
+                continue;
+            }
             File tmp = null;
             try {
                 Uri u;

@@ -3,3 +3,5 @@ Regler beim Bearbeiten sind leichter zu bedienen: Wische waagrecht über das Fot
 Doppelte Bilder räumst du jetzt in einem Schritt auf, und alle Bilder einer Gruppe sind gleich zu sehen.
 HDR-Fotos leuchten auch beim Vergrössern und Verschieben, und HDR-Bilder im Format PNG haben die richtigen Farben.
 Nach schnellem Wischen reagiert die App sofort auf den nächsten Tipp, und die Suche zeigt, wenn Immich noch sucht.
+Fotos und Alben öffnen wieder dort, wo du zuletzt warst, und Suchtreffer lassen sich durch langes Drücken auswählen.
+Teilst du ein HDR-Foto ohne Ort und Kameradaten, bleibt es HDR.
