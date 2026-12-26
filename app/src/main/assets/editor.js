@@ -84,7 +84,7 @@ const rawText=R=>{if(R.ok!=='voll')return'RAW-Format noch nicht unterstützt, be
 /* Bildeditor. Bearbeitungen sind Werte (e), das Original wird nie überschrieben. */
 let ED=null,laeuft=false;
 const TON={vi:'#A35BFF,#8A8A90',gn:'#43C463,#8A8A90',cr:'#35C2CC,#8A8A90,#FF5A4F',cb:'#E8C33B,#8A8A90,#4B7DFF',wa:'#4B8DFF,#8A8A90,#FFA726',ti:'#4CC36A,#8A8A90,#E05BD0',sa:'#8A8A90,#B07A7A,#FF453A',vi:'#8A8A90,#7A8FB0,#3B93F0'};
-const RREG=[['ev','Belichtung'],['te','Temperatur'],['ti','Tönung'],['hl','Lichter'],['sh','Tiefen'],['ko','Kontrast'],['vi','Violett weg',0],['gn','Grün weg',0],['cr','Rot/Cyan'],['cb','Blau/Gelb']],evT=v=>(v>0?'+':'')+(v/25).toFixed(1).replace('.',',');
+const RREG=[['ev','Belichtung'],['te','Temperatur'],['ti','Tönung'],['hl','Lichter'],['sh','Tiefen'],['ko','Kontrast'],['vi','Violett weg',0],['gn','Grün weg',0],['cr','Rot/Cyan'],['cb','Blau/Gelb']],evT=v=>{const x=Math.round(v/2.5)/10||0;return(x>0?'+':'')+x.toFixed(1).replace('.',',')};
 const LEER={raw:{},r:0,sp:0,w:0,c:{x:0,y:0,w:1,h:1},rat:0,a:{},fi:0,fs:100,m:[]};
 const REG=[['ex','Belichtung'],['ct','Kontrast'],['hi','Lichter'],['sh','Tiefen'],['bp','Schwarzpunkt'],['wp','Weisspunkt'],['sa','Sättigung'],['vi','Dynamik'],['wa','Wärme'],['ti','Tönung'],['cl','Klarheit'],['sf','Schärfe',1],['gl','Glätten',1],['vg','Vignette'],['gr','Körnung',1],['fa','Verblassen',1]];
 /* Name, Sättigung, Kontrast, Wärme, Tönung, Verblassen, Helligkeit, Farbe Tiefen, Farbe Lichter */
@@ -228,7 +228,9 @@ const R=$('#rahmen');R.hidden=!zu;if(zu){const k=e.c;R.style.cssText=`left:${x+k
 $('[data-a=eun]').disabled=!E.n;$('[data-a=ere]').disabled=E.n>=E.h.length-1;if(E.t==='raw')lupe();if(E.t==='ku')kurvMal()})})}
 /* Dem System die Ecken des Zuschnitts und die Regler melden, damit Ziehen ab dem Bildschirmrand dort nicht als Zurück-Geste zählt.
    Je Stelle Mitte und halbe Höhe, zusammen höchstens 200 Punkte hoch: Beim Zuschnitt zwei Ecken zu 64 und die Skala zu 68 */
-let GRF='';function griffR(E){const l=E?[...(E.eck||[]).map(y=>[y,32]),...(E.regO||[]).map(([y,h])=>E.eck?[y+h-34,34]:[y,h])]:[],t=l.length?l.flat().map(v=>Math.max(0,Math.round(v))).join('-'):'0';if(t===GRF)return;GRF=t;tu('griff-'+t)}
+let GRF='';function griffR(E){const l=E?[...(E.eck||[]).map(y=>[y,32]),...(E.regO||[]).map(([y,h])=>E.eck?[y+h-34,34]:[y,h])]:[],t=l.length?l.flat().map(v=>Math.max(0,Math.round(v))).join('-'):'0';if(t===GRF)return;GRF=t;griffSag()}
+/* Eine Meldung nach der anderen, denn gleichzeitige Anfragen können sich überholen. Wartet eine, zählt nur die neueste */
+let grL=false;async function griffSag(){if(grL)return;grL=true;for(let t='';t!==GRF;)await tu('griff-'+(t=GRF));grL=false}
 /* kleines Schild, solange das Original zu sehen ist */
 function vorher(){const b=$('#bue');b.querySelector('#vor')?.remove();if(ED?.vgl){const s=document.createElement('span');s.id='vor';s.textContent='Vorher';b.append(s)}}
 function merk(){const E=ED,j=JSON.stringify(E.e);if(j!==E.h[E.n]){E.h=E.h.slice(0,E.n+1).slice(-60);E.h.push(j);E.n=E.h.length-1}if(E.grob){E.grob=false;E.lahm=0;neu(3)}else neu(1)}
