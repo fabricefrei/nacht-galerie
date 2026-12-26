@@ -14,7 +14,7 @@ let siT;function sichBald(){clearTimeout(siT);siT=setTimeout(async()=>{if(!STAT.
 /* Die Datei kann von überall kommen: nur übernehmen, was die Form hat, die die App selbst schreibt */
 const zahlO=x=>typeof x==='number'&&isFinite(x)?x:undefined,ohneHtml=(x,k)=>typeof x==='string'?k==='t'?x:x.replace(/[<>"'&]/g,''):Array.isArray(x)?x.map(y=>ohneHtml(y)):x&&typeof x==='object'?Object.fromEntries(Object.entries(x).map(([n,y])=>[n,ohneHtml(y,n)])):x;
 function sichWerte(w){const o={};if(!w||typeof w!=='object')return o;if(w.fav===true)o.fav=true;if(w.hz)o.hz=1;if(Array.isArray(w.tags))o.tags=w.tags.filter(t=>typeof t==='string'&&t);if(w.f&&['b','c','s','w'].every(k=>zahlO(w.f[k])!==undefined))o.f={b:w.f.b,c:w.f.c,s:w.f.s,w:w.f.w};for(const k of['von','bis'])if(zahlO(w[k]))o[k]=w[k];
-if(w.ed&&typeof w.ed==='object'&&w.ed.c&&w.ed.a&&Array.isArray(w.ed.m))o.ed={...kop(LEER),...ohneHtml(w.ed)};return o}
+if(w.ed&&typeof w.ed==='object'&&w.ed.c&&w.ed.a&&Array.isArray(w.ed.m))o.ed={...kop(LEER),/* ohne v ist es eine ältere Bearbeitung */v:0,...ohneHtml(w.ed)};return o}
 /* Ergänzt, was schon da ist, und überschreibt nichts. Darum lässt sich dieselbe Sicherung auch mehrmals einspielen. */
 function sichEin(s){if(!s||s.art!==SICHART||!Array.isArray(s.b)||!Array.isArray(s.alb))throw Error('Das ist keine Sicherung der Nacht Galerie');if(s.v!==1)throw Error('Diese Sicherung stammt von einer neueren Version der App');
 const NG=new Map,NZ=new Map,rein=(m,k,p)=>{const l=m.get(k);l?l.push(p):m.set(k,[p])};for(const p of P){if(String(p.id)[0]==='x')continue;const n=p.name.toLowerCase();if(p.gr)rein(NG,n+'|'+p.gr,p);rein(NZ,n+'|'+Math.floor(p.d/1000),p)}

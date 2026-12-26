@@ -236,6 +236,7 @@ final class MiniServer {
 
     /** Liest höchstens so viele Bytes, wie der Aufruf angekündigt hat. */
     private static final class Begrenzt extends FilterInputStream {
+        private static final String ABGEBROCHEN = "Die Übertragung wurde abgebrochen";
         private long rest;
 
         Begrenzt(InputStream in, long rest) {
@@ -247,7 +248,8 @@ final class MiniServer {
         public int read() throws IOException {
             if (rest <= 0) return -1;
             int c = in.read();
-            if (c >= 0) rest--;
+            if (c < 0) throw new EOFException(ABGEBROCHEN);
+            rest--;
             return c;
         }
 
@@ -255,7 +257,9 @@ final class MiniServer {
         public int read(byte[] b, int o, int n) throws IOException {
             if (rest <= 0) return -1;
             int r = in.read(b, o, (int) Math.min(n, rest));
-            if (r > 0) rest -= r;
+            // Sonst sähe eine abgebrochene Übertragung wie ein vollständiges Bild aus
+            if (r < 0) throw new EOFException(ABGEBROCHEN);
+            rest -= r;
             return r;
         }
 

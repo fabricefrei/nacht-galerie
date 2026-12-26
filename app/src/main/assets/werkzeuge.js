@@ -2,6 +2,7 @@
    Alles steht als Werte in e, das Original bleibt unberührt:
    px, py  Perspektive waagrecht und senkrecht (-100 bis 100, in der Lage des Originals)
    re      Retusche: [{p:[[x,y]…], r, d:[dx,dy], n}] in Pixeln des Originals, d ist der Abstand zur Quelle, n die wievielte Wahl
+   su      Farbsäume: {ca Automatik an, k gemessener Massstab für Rot und Blau, vi, gn, cr, cb}
    hm      einzelne Farben: acht Mal [Farbton, Sättigung, Helligkeit]
    ku      Gradationskurven {l,r,g,b}: Punkte von 0 bis 1
    be      Bereiche: [{k:'lin',p,q} | {k:'rad',x,y,rx,ry} | {k:'pin',s:[{b,p,w}]}, a:{Regler}, um:umgekehrt] im entzerrten Original */
@@ -42,6 +43,14 @@ function heilen(c,s,k){const g=c.getContext('2d'),[l,o,r,u]=feldR(s),m=s.r*.5+3/
 const qx=Math.max(0,Math.min(c.width-w,Math.round(x0+s.d[0]*k))),qy=Math.max(0,Math.min(c.height-h,Math.round(y0+s.d[1]*k))),Z=g.getImageData(x0,y0,w,h),z=Z.data,q=g.getImageData(qx,qy,w,h).data,M=strichM(w,h,s,k,x0,y0),D=new Float32Array(w*h*4);
 for(let i=0;i<z.length;i+=4)if(!M[i+3]){D[i]=z[i]-q[i];D[i+1]=z[i+1]-q[i+1];D[i+2]=z[i+2]-q[i+2];D[i+3]=1}glattF(D,w,h);
 for(let i=0;i<z.length;i+=4){const a=M[i+3]/255;if(a)for(let n=0;n<3;n++)z[i+n]=z[i+n]*(1-a)+(q[i+n]+D[i+n])*a}g.putImageData(Z,x0,y0)}
+/* Dasselbe in der Gainmap c, mit Material von derselben Stelle wie im Bild. b: Breite des Strichs samt Rand. K: was sonst verdeckt ist.
+   Verdecktes und die Stelle selbst liefern nichts, dort wird weich ergänzt. Gibt es ringsum gar nichts, gilt leer */
+function heilenG(c,s,k,b,K,leer){const g=c.getContext('2d'),W=c.width,H=c.height,mehr=b-2*s.r,[l,o,r,u]=feldR(s),m=mehr/2+Math.max(s.r*.5,4/k),x0=Math.max(0,Math.floor((l-m)*k)),y0=Math.max(0,Math.floor((o-m)*k)),w=Math.min(W,Math.ceil((r+m)*k))-x0,h=Math.min(H,Math.ceil((u+m)*k))-y0;if(w<1||h<1)return;
+/* Wie heilen(): Am Bildrand rückt die Quelle nach innen */const q0=(a,z,g_,d)=>{a=Math.max(0,a-s.r*.5);z=Math.min(g_,z+s.r*.5);return Math.max(0,Math.min(g_-(z-a),a+d))-a},qx=x0+Math.round(q0(l,r,W/k,s.d[0])*k),qy=y0+Math.round(q0(o,u,H/k,s.d[1])*k),da=(x,y)=>K?.getContext('2d').getImageData(x,y,w,h).data;
+const Z=g.getImageData(x0,y0,w,h),z=Z.data,q=g.getImageData(qx,qy,w,h).data,M=strichM(w,h,s,k,x0,y0,mehr),N=strichM(w,h,s,k,qx,qy,mehr),Kz=da(x0,y0),Kq=da(qx,qy),Q=new Float32Array(w*h*4),D=new Float32Array(w*h*4);let voll=false;
+for(let i=0;i<z.length;i+=4)if(q[i+3]&&!N[i+3]&&!Kq?.[i+3]){for(let n=0;n<3;n++)Q[i+n]=q[i+n];Q[i+3]=1;voll=true}glattF(Q,w,h);
+for(let i=0;i<z.length;i+=4)if(!M[i+3]&&!Kz?.[i+3]){for(let n=0;n<3;n++)D[i+n]=z[i+n]-Q[i+n];D[i+3]=1;voll=true}glattF(D,w,h);
+for(let i=0;i<z.length;i+=4){const a=M[i+3]/255;if(a)for(let n=0;n<3;n++)z[i+n]=z[i+n]*(1-a)+(voll?Q[i+n]+D[i+n]:leer[n])*a}g.putImageData(Z,x0,y0)}
 /* Passende Quelle: rundherum suchen, wo der Rand am besten übereinstimmt und innen nichts Auffälliges liegt */
 function quelleZu(c,s,k,nte=0){const[l,o,r,u]=feldR(s),f=Math.min(1,9/(s.r*k)),R=s.r*6,x0=Math.max(0,(l-R)*k),y0=Math.max(0,(o-R)*k),x1=Math.min(c.width,(r+R)*k),y1=Math.min(c.height,(u+R)*k),w=Math.max(4,Math.round((x1-x0)*f)),h=Math.max(4,Math.round((y1-y0)*f)),n=document.createElement('canvas');n.width=w;n.height=h;const g=n.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';g.drawImage(c,x0,y0,x1-x0,y1-y0,0,0,w,h);const B=g.getImageData(0,0,w,h).data,kf=k*f,M=strichM(w,h,s,kf,x0*f,y0*f,2/kf),N=strichM(w,h,s,kf,x0*f,y0*f,9/kf),rand=[],inn=[];
 for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4;if(M[i+3])inn.push([x,y]);else if(N[i+3]>128)rand.push([x,y])}const L=i=>.3*B[i]+.6*B[i+1]+.1*B[i+2],rq=s.r*kf,E=[],ix=inn.length>900?inn.filter((_,i)=>i%Math.ceil(inn.length/900)===0):inn,rx=rand.length>500?rand.filter((_,i)=>i%Math.ceil(rand.length/500)===0):rand;
@@ -51,11 +60,23 @@ for(const[x,y]of rx){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=w||Y>=h)continue;const 
 const V=va/ix.length-(mi/ix.length)**2,W=rv/n_-(rm/n_)**2;E.push([A/n_/3+Math.max(0,V-W)*.5+a*2,dx/kf,dy/kf])}
 E.sort((p,q)=>p[0]-q[0]);const gew_=[];for(const q of E)if(!gew_.some(p=>Math.hypot(p[1]-q[1],p[2]-q[2])<s.r*1.2)){gew_.push(q);if(gew_.length>nte)break}const e=gew_[Math.min(nte,gew_.length-1)];return e?[+e[1].toFixed(1),+e[2].toFixed(1)]:null}
 
+/* ---- Farbsäume, noch vor der Retusche ----
+   Rot und Blau werden gegenüber Grün etwas grösser oder kleiner abgetastet, violette und grüne Säume neben harten Kanten entfärbt. */
+const FSS=`precision highp float;varying vec2 v;uniform sampler2D t;uniform vec4 zv;uniform vec2 px,ca;uniform float vi,gn,ra;
+void main(){vec2 d=(zv.xy+v*zv.zw-.5)/zv.zw;vec3 c=texture2D(t,v).rgb;c.r=texture2D(t,v+d*ca.x).r;c.b=texture2D(t,v+d*ca.y).b;
+if(vi>0.||gn>0.){c=pow(c,vec3(2.2));float a=c.g,b=c.g;for(int i=0;i<16;i++){float w=float(i)*.7854+(i>7?.3927:0.),r=i>7?ra:ra*.5,g=pow(texture2D(t,v+vec2(cos(w),sin(w))*r*px).g,2.2);a=max(a,g);b=min(b,g);}
+float kt=smoothstep(.3,.65,(a-b)/(a+b+.01)),q=max(c.r,max(c.g,c.b))+1e-4,m=smoothstep(.02,.16,(min(c.b,c.r*1.6)-c.g)/q)*kt*vi,n=smoothstep(.03,.18,(c.g-max(c.r,c.b))/q)*kt*gn;c.r=mix(c.r,min(c.r,c.g*1.02),m);c.b=mix(c.b,min(c.b,c.g*1.02),m);c.g=mix(c.g,max(c.r,c.b),n);c=pow(c,vec3(1./2.2));}gl_FragColor=vec4(c,1.);}`;
+/* zv: Lage des Stücks c im ganzen Bild, ra: so weit reicht ein Saum, in Punkten von c */
+const saumS=(c,s,zv,ra)=>schritt('s',FSS,[c],(g,U)=>{const v=k=>(s[k]||0)/100,k=s.ca&&s.k||[0,0];g.uniform4f(U('zv'),...zv);g.uniform2f(U('px'),1/c.width,1/c.height);g.uniform2f(U('ca'),k[0]+v('cr')*.0025,k[1]+v('cb')*.0025);g.uniform1f(U('vi'),v('vi'));g.uniform1f(U('gn'),v('gn'));g.uniform1f(U('ra'),Math.max(1.5,ra))});
+/* Kleine Fassung mit linearen Werten, wie sie saeume() und saumOrt() vom Sensor kennen */
+function saumK(i){const c=kleinC(i,1600),w=c.width,h=c.height,p=c.getContext('2d').getImageData(0,0,w,h).data,d=new Uint16Array(w*h*3),T=Uint16Array.from({length:256},(_,v)=>(v/255)**2.2*21000+256);leerC(c);for(let n=0,m=0;n<p.length;n+=4){d[m++]=T[p[n]];d[m++]=T[p[n+1]];d[m++]=T[p[n+2]]}return{w,h,d}}
+function saum(E,K){const{e,i}=E;if(!saumAn(e.su))return i;const t=K+JSON.stringify(e.su);if(E.b0?.i===i&&E.b0.t===t)return E.b0.c;const nw=i.naturalWidth,nh=i.naturalHeight,m=Math.min(1,K/Math.max(nw,nh),i.width/nw),q=cv(nw*m,nh*m);q.getContext('2d').drawImage(i,0,0,q.width,q.height);const c=saumS(q,e.su,[0,0,1,1],9*q.width/nw);if(!TMP)leerC(q);c.naturalWidth=nw;c.naturalHeight=nh;E.b0={i,t,c};E.b1=E.b2=null;return c}
+
 /* Original mit Retusche und Perspektive, höchstens K Pixel lang. Ohne beides bleibt es das Original selbst. */
-function grund(E,K){const{e,i}=E,re=e.re||[],nw=i.naturalWidth,nh=i.naturalHeight,J=re.map(s=>JSON.stringify(s));let q=E.b1;
+function grund(E,K){const{e}=E,i=saum(E,K),re=e.re||[],nw=i.naturalWidth,nh=i.naturalHeight,J=re.map(s=>JSON.stringify(s));let q=E.b1;
 if(!q||q.i!==i||q.K!==K||q.J.length>J.length||q.J.some((s,n)=>s!==J[n])){const m=Math.min(1,K/Math.max(nw,nh),(i.width||nw)/nw),c=cv(nw*m,nh*m);c.getContext('2d').drawImage(i,0,0,c.width,c.height);c.naturalWidth=nw;c.naturalHeight=nh;q=E.b1={i,K,J:[],c,k:c.width/nw};E.b2=null}
 if(q.J.length<J.length){for(const s of re.slice(q.J.length))heilen(q.c,s,q.k);q.J=J;E.b2=null}return q.c}
-function basis(E,K){const{e,i}=E,[a,b]=pAB(e);if(!e.re?.length&&!a&&!b)return i;const q=grund(E,K);if(!a&&!b)return q;
+function basis(E,K){const{e,i}=E,[a,b]=pAB(e);if(!e.re?.length&&!a&&!b)return saum(E,K);const q=grund(E,K);if(!a&&!b)return q;
 if(E.b2?.k!==a+'|'+b){const c=schritt('w',FSW,[q],(g,U)=>g.uniform2f(U('ab'),a,b));c.naturalWidth=i.naturalWidth;c.naturalHeight=i.naturalHeight;E.b2={k:a+'|'+b,c}}return E.b2.c}
 
 /* ---- Bereiche ---- */
@@ -108,10 +129,12 @@ if(T.length<w*.4)return null;const N=Math.ceil(Math.hypot(w,h))+4,wert=t=>{const
 const W=[];for(let t=-15;t<=15;t+=.5)W.push([t,wert(t)]);const best=W.reduce((a,b)=>b[1]>a[1]?b:a),med=W.map(q=>q[1]).sort((a,b)=>a-b)[W.length>>1];if(best[1]<med*1.8)return null;let b=best;for(let t=best[0]-.5;t<=best[0]+.5;t+=.1){const v=wert(t);if(v>b[1])b=[t,v]}return Math.abs(b[0])>14.5?null:b[0]}
 
 /* ---- Look: was ein eigener Filter umfasst und was «Werte kopieren» überträgt ---- */
-const LOOK=['a','fi','fs','hm','ku'],lookV=e=>{const o={};for(const k of LOOK)if(e[k]!==undefined)o[k]=kop(e[k]);return o},lookS=(e,l)=>{for(const k of LOOK)delete e[k];Object.assign(e,{a:{},fi:0,fs:100},kop(l))};
-const kurvLeer=k=>!k||Object.values(k).every(P=>JSON.stringify(P)==='[[0,0],[1,1]]'),hmLeer=h=>!h||h.flat().every(v=>!v),lookLeer=e=>!e.fi&&!hatW(e.a)&&hmLeer(e.hm)&&kurvLeer(e.ku);
-const lookT=l=>JSON.stringify([Object.entries(l.a||{}).filter(q=>q[1]).sort(),l.fi||0,l.fi?l.fs:0,hmLeer(l.hm)?0:l.hm,kurvLeer(l.ku)?0:l.ku]),eigF=e=>{const t=lookT(e);return EIN.fil.findIndex(f=>lookT(f.l)===t)};
-const nichtsE=e=>lookLeer(e)&&!e.m.length&&!e.r&&!e.sp&&!e.w&&!e.px&&!e.py&&!(e.re||[]).length&&!(e.be||[]).some(b=>hatW(b.a))&&e.c.w>.999&&e.c.h>.999&&!hatW(e.raw);
+const LOOK=['a','fi','fs','hm','ku'],lookV=e=>{const o={};for(const k of LOOK)if(e[k]!==undefined)o[k]=kop(e[k]);return o},lookS=(e,l)=>{for(const k of LOOK)delete e[k];delete e.es;delete e.ek;Object.assign(e,{a:{},fi:0,fs:100},kop(l))};
+const kurvLeer=k=>!k||Object.values(k).every(P=>JSON.stringify(P)==='[[0,0],[1,1]]'),hmLeer=h=>!h||h.flat().every(v=>!v),/* Leuchten steht ohne Eintrag auf 100, 0 ist also auch eine Änderung */aL=a=>Object.entries(a||{}).filter(([k,v])=>k==='hd'?v!==100:v),lookLeer=e=>!e.fi&&!aL(e.a).length&&hmLeer(e.hm)&&kurvLeer(e.ku);
+const lookT=l=>JSON.stringify([aL(l.a).sort(),l.fi||0,l.fi?l.fs:0,hmLeer(l.hm)?0:l.hm,kurvLeer(l.ku)?0:l.ku]),eigF=e=>{const t=lookT(e),p=(f,s)=>!!f&&lookT(lookMix(f.l,s))===t;return e.es<100?p(EIN.fil[e.ek],e.es)?e.ek:-1:EIN.fil.findIndex(f=>p(f,100))};
+/* Eigener Filter Nummer e.ek mit Stärke s (e.es): alle Werte rücken gegen neutral, bei der Kurve die Punkte gegen die Gerade */
+function lookMix(l,s){if(s>=100)return l;const m=v=>Math.round(v*s/100)||0,p=(v,n)=>+(n+(v-n)*s/100).toFixed(3),o={...l,a:Object.fromEntries(Object.entries(l.a||{}).map(([k,v])=>[k,k==='hd'?100-m(100-v):m(v)]))};if(l.fi)o.fs=m(l.fs);if(l.hm)o.hm=l.hm.map(x=>x.map(m));if(l.ku)o.ku=Object.fromEntries(Object.entries(l.ku).map(([k,P])=>[k,P.map(([x,y],i)=>i&&i<P.length-1?[x,p(y,x)]:[p(x,i?1:0),p(y,i?1:0)])]));return o}
+const nichtsE=e=>lookLeer(e)&&!e.m.length&&!e.r&&!e.sp&&!e.w&&!e.px&&!e.py&&!(e.re||[]).length&&!(e.be||[]).some(b=>hatW(b.a))&&e.c.w>.999&&e.c.h>.999&&!hatW(e.raw)&&!saumAn(e.su);
 
 /* ---- Bedienfelder ---- */
 const wzKn=(a,i,n,x='',k='')=>`<button class="kn ${k}" data-a="${a}" ${x}><span>${i}</span>${n}</button>`;
@@ -122,7 +145,7 @@ be(E,e){const l=e.be||[],b=E.bs!==null&&l[E.bs];if(!b)return`<div class="zl mitt
 return`<div class="zl sc">${BKN.map(k=>wzKn('bereg',b.a[k]||0,REG.find(r=>r[0]===k)[1],`data-k="${k}"`,(E.br===k?'an ':'')+(b.a[k]?'ge':''))).join('')}</div>${rad('eb',-100,100,b.a[E.br]||0,{name:REG.find(r=>r[0]===E.br)[1],farbe:TON[E.br]})}${b.k==='pin'?`<div class="regl"><span style="font-size:calc(14px*var(--k,1));font-weight:600">Dicke</span>${regler('ebg',20,300,E.bg)}</div>`:''}<div class="zl mitte">${b.k==='pin'?`<button class="ch ${E.bw_?'':'an'}" data-a="bemal" data-k="0">Malen</button><button class="ch ${E.bw_?'an':''}" data-a="bemal" data-k="1">Radieren</button>`:''}<button class="ch ${b.um?'an':''}" data-a="beum">Umkehren</button>${knopf('beweg','weg','Bereich löschen')}</div>`},
 re(E,e){const n=(e.re||[]).length;return`<p class="eh">Flecken antippen oder überstreichen. Mit zwei Fingern vergrössern.</p><div class="regl"><span style="font-size:calc(14px*var(--k,1));font-weight:600">Grösse</span>${regler('erg',8,140,E.rg)}</div><div class="zl mitte"><button class="ch" data-a="reand" ${n?'':'disabled style="opacity:.4"'}>Andere Quelle</button><button class="ch" data-a="reweg" ${n?'':'disabled style="opacity:.4"'}>Letzte entfernen</button></div>`}};
 const PANN={
-fa(E,e){radAn('eh',v=>(v>0?'+':'')+v,v=>{e.hm||=FMI.map(()=>[0,0,0]);e.hm[E.fk][E.fm]=v;neu(2)})},ku(){kurvAn();requestAnimationFrame(kurvMal)},
+fa(E,e){radAn('eh',v=>(v>0?'+':'')+v,v=>{e.hm||=FMI.map(()=>[0,0,0]);e.hm[E.fk][E.fm]=v;aend(E,'hm')})},ku(){kurvAn();requestAnimationFrame(kurvMal)},
 be(E,e,q){const b=E.bs!==null&&e.be?.[E.bs];if(!b)return;radAn('eb',v=>(v>0?'+':'')+v,v=>{b.a[E.br]=v;const k=q.querySelector('.kn.an');k.firstElementChild.textContent=v;k.classList.toggle('ge',!!v);neu(2)});reglAn('ebg',v=>{E.bg=v;kringel(v)})},
 re(E){reglAn('erg',v=>{E.rg=v;kringel(v)})}};
 /* Grösse des Pinsels kurz zeigen */
@@ -140,7 +163,7 @@ if(b.k==='lin'){for(const k of['p','q'])if(!g.w||g.w===k)b[k]=[+(t[k][0]+dx).toF
 function wzAus(E,g){E.mz=false;if(g.k==='re'){const s=E.reS;E.reS=null;if(g.ab){neu(1);return}/* Punkte ausdünnen und in die Lage des unverzerrten Originals rechnen */const l=[];for(const q of s.p){const n=entzerr(E.e,E.i,...q);if(!l.length||Math.hypot(n[0]-l.at(-1)[0],n[1]-l.at(-1)[1])>s.b*.15)l.push(n.map(v=>+v.toFixed(1)))}retusche({p:l,r:+(s.b/2).toFixed(1),n:0})}else if(g.k==='pin'){if(g.ab)g.b.s.splice(g.b.s.indexOf(g.s),1);neu(2)}}
 /* Die Quelle wird im Bild mit den früheren Stellen gesucht, aber ohne Perspektive */
 function retusche(s){const E=ED,re=E.e.re||=[],c=grund(E,3000);
-const d=quelleZu(c,s,c.width/E.i.naturalWidth,s.n);if(!d){toast('Dafür ist daneben kein passendes Stück. Nimm einen kleineren Pinsel.');neu(1);return}re.push({...s,d});pan();neu(3);merk()}
+const d=quelleZu(c,s,c.width/E.i.naturalWidth,s.n);if(!d){toast('Dafür ist daneben kein passendes Stück. Nimm einen kleineren Pinsel.');neu(1);return false}re.push({...s,d});pan();neu(3);merk();return true}
 
 /* ---- Vergrössern mit zwei Fingern (ausser beim Zuschnitt). E.zo = Ausschnitt innerhalb von e.c, 0 bis 1 ---- */
 function zoomZug(E,z,pts){const d=weite(pts)||1,[x,y]=mitte(pts),r=$('#bue').getBoundingClientRect(),w=Math.max(.12,Math.min(1,z.w*z.d/d)),u=(x-r.left-E.x)/E.bw,v=(y-r.top-E.y)/E.bh,k=(p,m)=>Math.max(0,Math.min(1-w,p-m*w));E.zo=w>.98?null:{x:k(z.px,u),y:k(z.py,v),w,h:w};neu(3)}
@@ -152,9 +175,9 @@ async function mehrAuf(l){l=l.filter(p=>!p.vid&&!p.frd);if(!l.length){toast('Daf
 MEHR={l,w:[...(S.kop?[['Kopierte Werte',S.kop]]:[]),['Automatisch','auto'],...EIN.fil.map(f=>[f.n,f.l]),...FIL.map((f,i)=>[f[0],{a:{},fi:i,fs:100}]).slice(1)]};
 blatt(`<h2>${mz(l.length,'Bild','Bilder')} gleich bearbeiten</h2><p class="in">Die Originale bleiben erhalten. Zuschnitt und Gezeichnetes werden nicht übertragen.</p><div class="mbr">${MEHR.w.map(([n],i)=>`<button class="fi" data-a="mbt" data-k="${i}"><canvas width="148" height="148"></canvas>${esc(n)}</button>`).join('')}</div>`);
 try{const b=await colBild(l[0]),s=148/Math.min(b.width,b.height),k=cv(b.width*s,b.height*s);k.getContext('2d').drawImage(b,0,0,k.width,k.height);document.querySelectorAll('#blatt .mbr canvas').forEach((z,i)=>{const w=MEHR.w[i][1],e={...kop(LEER),...(w==='auto'?{a:autoW(k)}:w)},o=farbe(k,e,i===0,null,GL.c);z.getContext('2d',{willReadFrequently:true}).drawImage(o,(o.width-148)/2,(o.height-148)/2,148,148,0,0,148,148)})}catch(x){console.warn(x)}finally{if(!ED)glFrei()}}
-async function mehrTu(w){const{l}=MEHR;MEHR=null;zuBl();if(laeuft)return;laeuft=true;const L=ladeAuf('Bilder werden bearbeitet'),fert=[];let fehl=0;try{for(const[n,p]of l.entries()){if(LA!==L)break;const wo=`Bild ${n+1} von ${l.length}`;ladePhase(wo);await warte(30);
-try{const o=p.ed&&PM.get(p.orig)||p,e=kop(o!==p?p.ed:LEER),{i,R}=await quelleE(o,L,e,()=>{if(LA!==L)throw Error('ab')},()=>ladePhase(wo));if(w==='auto')Object.assign(e.a,autoW(probe(e,i)));else lookS(e,w);const b=await rechneE(R,i,e,()=>{if(LA!==L)throw Error('ab')});leerC(i);if(LA!==L)break;ladePhase(wo+' wird gesichert');fert.push(await sendE(p,o,e,false,b));if(R)RC=null}catch(x){if(LA!==L)break;console.warn(x);fehl++}}
-const neu_=await eintragE(fert);fertig();speicherFrei();if(LA===L)ladeZu();const nn=neu_.filter(q=>q);toast(nn.length?`${mz(nn.length,'Bild','Bilder')} bearbeitet`+(fehl?`, ${fehl} nicht möglich`:''):'Kein Bild konnte bearbeitet werden',nn.length&&fert.every(q=>!q.s)?'Rückgängig':'',()=>wegE(nn))}finally{laeuft=false;if(LA===L)ladeZu()}}
+async function mehrTu(w){const{l}=MEHR;MEHR=null;zuBl();if(laeuft)return;laeuft=true;const L=ladeAuf('Bilder werden bearbeitet'),fert=[];let fehl=0,knapp=0;try{for(const[n,p]of l.entries()){if(LA!==L)break;let Q=null;const wo=`Bild ${n+1} von ${l.length}`;ladePhase(wo);await warte(30);
+try{const o=p.ed&&PM.get(p.orig)||p,e=kop(o!==p?p.ed:LEER),halt=()=>{if(LA!==L)throw Error('ab')};Q=await quelleE(o,L,e,halt,()=>ladePhase(wo),true);if(w==='auto')Object.assign(e.a,autoF(Q,e,Q.i));else lookS(e,w);let b;try{b=await rechneE(Q,e,halt)}catch(x){if(x.code!==507)throw x;/* Speicher knapp: was die grössere Fassung ergibt */const alt=altG(Q,e)>Q.kante;try{b=await rechneE(Q,e,halt,alt?'alt':'klein')}catch(y){halt();if(!Q.nurKlein)throw y;b=await rechneE(Q,e,halt,'klein')}knapp++}if(LA!==L)break;ladePhase(wo+' wird gesichert');fert.push(await sendE(p,o,e,false,b));if(o.raw)RC=null}catch(x){if(LA!==L)break;console.warn(x);fehl++}finally{aufnahmeZu(Q);leerC(Q?.i);leerC(Q?.gm?.c)}}
+const neu_=await eintragE(fert);fertig();speicherFrei();if(LA===L)ladeZu();const nn=neu_.filter(q=>q);toast(nn.length?`${mz(nn.length,'Bild','Bilder')} bearbeitet`+(fehl?`, ${fehl} nicht möglich`:'')+(knapp?`, ${knapp} wegen knappem Speicher kleiner oder ohne HDR`:'')+(fert.some(q=>q.ohneHdr)?', ein Teil ohne HDR':''):'Kein Bild konnte bearbeitet werden',nn.length&&fert.every(q=>!q.s)?'Rückgängig':'',()=>wegE(nn))}finally{laeuft=false;if(LA===L)ladeZu()}}
 async function wegE(l){const s=l.filter(p=>p.srv),h=l.filter(p=>!p.srv);if(s.length)try{await imTu('papierkorb',{ids:s.map(p=>p.id)})}catch(e){toast(e.message);return false}if(h.length&&!await tu('eigenesWeg',h))return false;for(const p of l){P.splice(P.indexOf(p),1);PM.delete(p.id)}cAlle=null;if(!B)zeig(true);return true}
 
 Object.assign(A,{
@@ -164,11 +187,12 @@ hmk(x){ED.fk=+x.dataset.k;pan()},hmm(x){ED.fm=+x.dataset.k;pan()},
 kuk(x){ED.kk=x.dataset.k;pan()},kuz(){delete ED.e.ku[ED.kk];if(!Object.keys(ED.e.ku).length)delete ED.e.ku;pan();neu(2);merk()},
 beneu(x){const E=ED,e=E.e,H=1000*E.bh/E.bw,inv=mat(e,E.i,1000,E.c).inverse(),o=(u,v)=>{const q=new DOMPoint(u*1000,v*H).matrixTransform(inv);return[+q.x.toFixed(1),+q.y.toFixed(1)]},s=Math.hypot(inv.a,inv.b),k=x.dataset.k,b={k,a:{}};if(k==='lin'){b.p=o(.5,.12);b.q=o(.5,.55)}else if(k==='rad'){[b.x,b.y]=o(.5,.5);b.rx=b.ry=Math.round(280*Math.min(1,H/1000)*s)}else b.s=[];(e.be||=[]).push(b);E.bs=e.be.length-1;E.br='ex';E.bw_=false;pan();neu(2);merk()},
 bewa(x){ED.bs=+x.dataset.k;pan();neu(2)},bezu(){ED.bs=null;pan();neu(2)},bereg(x){ED.br=x.dataset.k;pan();rollAn()},bemal(x){ED.bw_=x.dataset.k==='1';pan()},beum(){const b=ED.e.be[ED.bs];b.um=b.um?0:1;pan();neu(2);merk()},beweg(){ED.e.be.splice(ED.bs,1);ED.bs=null;pan();neu(2);merk()},
-reweg(){ED.e.re.pop();pan();neu(3);merk()},reand(){const s=ED.e.re.pop();s.n=(s.n+1)%6;delete s.d;retusche(s)},
-efeig(x){lookS(ED.e,EIN.fil[+x.dataset.k].l);pan();neu(2);merk()},
+reweg(){ED.e.re.pop();pan();neu(3);merk()},reand(){const re=ED.e.re,alt=re.pop(),s={...alt,n:(alt.n+1)%6};delete s.d;/* ohne passende Stelle bleibt die bisherige */if(!retusche(s))re.push(alt)},
+efeig(x){lookS(ED.e,EIN.fil[+x.dataset.k].l);ED.e.es=100;ED.e.ek=+x.dataset.k;pan();neu(4);merk()},
 efsich(){blatt('<h2>Filter sichern</h2><p class="in">Er enthält Regler, Filter, Farben und Kurve und steht dann bei allen Bildern bereit.</p><form class="in" data-f="efn" style="display:flex;gap:8px"><input type="text" id="efn" aria-label="Name" placeholder="Name" maxlength="24" autocomplete="off"><button class="pill pri">Sichern</button></form>');$('#efn').focus()},
+efmehr(){blatt(`<div class="liste"><button data-a="efum">${ic('stift')}Umbenennen</button><button data-a="efweg">${ic('weg')}Löschen</button></div>`)},
 efum(){const i=eigF(ED.e);if(i<0)return;blatt(`<h2>Filter umbenennen</h2><form class="in" data-f="efn" data-k="${i}" style="display:flex;gap:8px"><input type="text" id="efn" aria-label="Name" maxlength="24" autocomplete="off" value="${esc(EIN.fil[i].n)}"><button class="pill pri">Sichern</button></form>`);$('#efn').focus()},
-efweg(){const i=eigF(ED.e);if(i<0)return;const[f]=EIN.fil.splice(i,1);speichern();pan();toast(`«${f.n}» gelöscht`,'Rückgängig',()=>{EIN.fil.splice(i,0,f);speichern();if(ED?.t==='fi')pan()})},
+efweg(){const i=eigF(ED.e);if(i<0)return;zuBl();const[f]=EIN.fil.splice(i,1);speichern();pan();toast(`«${f.n}» gelöscht`,'Rückgängig',()=>{EIN.fil.splice(i,0,f);speichern();if(ED?.t==='fi')pan()})},
 mban(){const l=ERST;mehrAuf(l)},mbt(x){mehrTu(MEHR.w[+x.dataset.k][1])}});
-document.addEventListener('submit',x=>{if(x.target.dataset.f!=='efn')return;x.preventDefault();const n=$('#efn').value.trim(),k=x.target.dataset.k;if(!n)return;if(k!==undefined)EIN.fil[+k].n=n;else EIN.fil.push({n,l:lookV(ED.e)});zuBl();speichern();if(ED)pan();if(k===undefined)toast(`«${n}» gesichert`)});
-const rollAn=()=>{const a=$('#pan .sc .an'),z=$('#pan .sc');if(a)z.scrollTo({left:a.offsetLeft-z.clientWidth/2+39})};
+document.addEventListener('submit',x=>{if(x.target.dataset.f!=='efn')return;x.preventDefault();const n=$('#efn').value.trim(),k=x.target.dataset.k;if(!n)return;if(k!==undefined)EIN.fil[+k].n=n;else {EIN.fil.push({n,l:lookV(ED.e)});ED.e.es=100;ED.e.ek=EIN.fil.length-1}zuBl();speichern();if(ED)pan();if(k===undefined)toast(`«${n}» gesichert`)});
+const rollAn=()=>{const a=$('#pan .sc .an:not([data-a=eauto],[data-a=esaum])'),z=$('#pan .sc');if(a)zurMitte(z,a)};

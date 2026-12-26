@@ -23,6 +23,8 @@ final class HdrFlaeche extends View {
     private final RectF ganz = new RectF();
     private final Rect teilOrt = new Rect();
     private HdrBild foto;
+    /** Feste Stelle statt eingepasst, für das Bild aus dem Editor. */
+    private RectF ort;
     private Bitmap teil;
     private float x;
     private float y;
@@ -48,6 +50,18 @@ final class HdrFlaeche extends View {
         if (alt != null && alt != f) arbeiter.execute(alt::schliessen);
         invalidate();
         bald();
+    }
+
+    /** Bild genau an diese Stelle legen, in Bildschirmpunkten. */
+    void setze(HdrBild f, RectF ort) {
+        this.ort = ort;
+        setze(f, true);
+    }
+
+    void ort(RectF ort) {
+        if (ort.equals(this.ort)) return;
+        this.ort = ort;
+        invalidate();
     }
 
     /** Verschiebung in Bildschirmpunkten von der Mitte aus, Zoom 1 = ganzes Foto. */
@@ -78,6 +92,11 @@ final class HdrFlaeche extends View {
 
     private Matrix rechne() {
         matrix.reset();
+        if (ort != null) {
+            ganz.set(0, 0, foto.breite, foto.hoehe);
+            matrix.setRectToRect(ganz, ort, Matrix.ScaleToFit.FILL);
+            return matrix;
+        }
         foto.aufrichten(matrix);
         float s = massstab();
         float w = (foto.quer() ? foto.hoehe : foto.breite) * s;

@@ -25,6 +25,10 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.IntBuffer;
 
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
 /** Ein HDR-Foto aus einer Datei: das Bild zum Anzeigen und auf Wunsch scharfe Ausschnitte. */
 final class HdrBild {
     /** Android kann HDR-Fotos ab Version 14 anzeigen. */
@@ -103,6 +107,54 @@ final class HdrBild {
         if (b.hasGainmap()) return new HdrBild(b, g[0], g[1], 1, null, null);
         b.recycle();
         return null;
+    }
+
+    /**
+     * Fertiges Bild aus dem Editor.
+     *
+     * @param a Angaben zur Gainmap wie im Paket des Rechenkerns, in Blendenstufen
+     */
+    @TargetApi(34)
+    static HdrBild fertig(Bitmap bild, Bitmap karte, JSONObject a) throws JSONException {
+        float[] min = stufen(a.getJSONArray("min"));
+        float[] max = stufen(a.getJSONArray("max"));
+        float[] gamma = liste(a.getJSONArray("gamma"));
+        float[] sdr = liste(a.getJSONArray("versatzSdr"));
+        float[] hdr = liste(a.getJSONArray("versatzHdr"));
+        Gainmap g = new Gainmap(karte);
+        g.setRatioMin(min[0], min[1], min[2]);
+        g.setRatioMax(max[0], max[1], max[2]);
+        g.setGamma(gamma[0], gamma[1], gamma[2]);
+        g.setEpsilonSdr(sdr[0], sdr[1], sdr[2]);
+        g.setEpsilonHdr(hdr[0], hdr[1], hdr[2]);
+        // Unter 1 nimmt Android nicht an
+        float von = Math.max(1, verhaeltnis(a.getDouble("kapMin")));
+        g.setMinDisplayRatioForHdrTransition(von);
+        g.setDisplayRatioForFullHdr(Math.max(von, verhaeltnis(a.getDouble("kapMax"))));
+        bild.setGainmap(g);
+        return new HdrBild(bild, bild.getWidth(), bild.getHeight(), 1, null, null);
+    }
+
+    private static float verhaeltnis(double stufe) {
+        return (float) Math.pow(2, stufe);
+    }
+
+    private static float[] stufen(JSONArray a) throws JSONException {
+        float[] f = liste(a);
+        for (int i = 0; i < 3; i++) f[i] = verhaeltnis(f[i]);
+        return f;
+    }
+
+    private static float[] liste(JSONArray a) throws JSONException {
+        return new float[]{(float) a.getDouble(0), (float) a.getDouble(1), (float) a.getDouble(2)};
+    }
+
+    /** Speicher sofort freigeben, das Bild darf auf keiner Fläche mehr liegen. */
+    @TargetApi(34)
+    void freigeben() {
+        Gainmap g = bild.isRecycled() ? null : bild.getGainmap();
+        bild.recycle();
+        if (g != null) g.getGainmapContents().recycle();
     }
 
     /** HDR-PNG als normales Bild mit richtigen Farben, für Raster und Editor. */
