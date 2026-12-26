@@ -180,6 +180,8 @@ html.hdr,html.hdr body,#app.hdr,.hdr #v .grund{background:none!important}.hdr #h
 svg{flex:none}.kopf .kl2{flex:1 1 88px;font-size:calc(26px*var(--k,1))}.kopf>div:last-child{margin-left:auto}.sfeld input{text-overflow:ellipsis}.chips:empty{display:none}.filu .pill{padding:0 12px;white-space:normal;line-height:1.15}
 /* Quer liegt die Bedienung des Editors rechts neben dem Bild */
 @media(orientation:landscape) and (max-height:560px){#edi:not([hidden]){display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr) 384px;padding:0 var(--rr) 0 var(--rl)}.eo{grid-area:1/1}#bue{grid-area:2/1/4/2}#edi #pan{grid-area:1/2/3/3;align-self:end;max-height:100%;overflow-y:auto;padding-top:var(--ro);box-sizing:content-box}#edi #pan.mh,#edi #pan.ho,#edi #pan.mm{height:auto;justify-content:flex-start;padding-bottom:8px;box-sizing:border-box}.et{grid-area:3/2}
+/* Der Titel der Unteransicht entfällt, «Zurück» steht neben der ersten Zeile. So passen alle Zeilen ohne Schieben */#edi #pan{gap:4px}#edi #pan.su{height:auto;padding-bottom:4px}#pan .pk{height:0;margin:0 0 -4px;z-index:1}#pan .pk b{display:none}#pan .pk button{top:2px}#pan .pk+*{margin-left:52px;padding-left:4px}#pan .rad{height:76px}#pan .rmi,#pan .rpl{top:28px}#pan .rad .st{top:32px}#pan .rad .na{top:28px}#pan .regl{min-height:48px}}
+@media(orientation:landscape) and (max-height:560px){
 /* Quer ist wenig Höhe da: ohne Bilderstreifen bleibt mehr vom Bild frei */#streif{display:none}.un{padding:26px 0 8px}.ob{padding-bottom:24px}}
 @media(prefers-reduced-motion:reduce){img.n:not(.da){opacity:1}}
 </style>
