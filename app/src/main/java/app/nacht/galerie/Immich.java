@@ -701,7 +701,7 @@ class Immich {
     }
 
     private byte[] vorschauHolen(String id, String groesse, String stand) throws IOException {
-        File f = new File(ablage, id(id) + "-" + groesse.charAt(0) + "-" + Long.parseLong(stand));
+        File f = ablage(id, groesse, stand);
         if (f.length() > 0) {
             f.setLastModified(System.currentTimeMillis());
             return lesen(f);
@@ -728,6 +728,28 @@ class Immich {
         }
         if (!t.renameTo(f)) t.delete();
         return b;
+    }
+
+    private File ablage(String id, String groesse, String stand) throws IOException {
+        return new File(ablage, id(id) + "-" + groesse.charAt(0) + "-" + Long.parseLong(stand));
+    }
+
+    /** Wie vorschau(), aber als Datei. */
+    File vorschauDatei(String id, String groesse, String stand) throws IOException {
+        File da = festDatei(id, groesse, Long.parseLong(stand));
+        if (da != null) return da;
+        vorschauHolen(id, groesse, stand);
+        File f = ablage(id, groesse, stand);
+        if (f.length() == 0) throw new IOException("Der Zwischenspeicher ist voll");
+        return f;
+    }
+
+    /** Die ersten Bytes der Originaldatei. Damit lässt sich HDR erkennen, ohne alles zu laden. */
+    byte[] anfang(String id) throws IOException {
+        MiniServer.Antwort a = datei(id, false, "bytes=0-" + (Hdr.ANFANG - 1));
+        try (InputStream in = a.daten) {
+            return Hdr.anfang(in);
+        }
     }
 
     /** Älteste Vorschaubilder löschen, bis der Zwischenspeicher unter der Grenze liegt. */

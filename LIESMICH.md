@@ -10,6 +10,7 @@ Wir arbeiten zu zweit an der App. Hier steht, wer wann was gemacht hat, das Neue
 
 | Datum | Wer | Was |
 |---|---|---|
+| 26.12.2026 | Dirk | Version 1.12 (Code 18), 1.10 und 1.11 sind übersprungen: Bessere HDR-Anzeige aus der Fassung 1.11 übernommen, sie stammt von der anderen Person. HDR bleibt beim Vergrössern und Verschieben sichtbar, HDR-PNG (HLG und PQ) haben auch in der Übersicht und im Editor die richtigen Farben, Originale von Immich bleiben im Zwischenspeicher, und über mobile Daten lässt sich HDR mit einem Knopf laden. Das Zusatzbild für HDR kommt nicht mehr in die Oberfläche, manche Handys zeigten solche Fotos schwarz. Geblieben sind HEIC und AVIF, die Prüfung, ob der Bildschirm HDR kann, und der Schalter unter «Allgemein». Neu dort: feste Bildschirmhelligkeit bei HDR-Fotos, ab Werk aus |
 | 26.12.2026 | Dirk | Doppelte Bilder: Ein Knopf unten löscht alles Gewählte aus allen Gruppen zusammen, vorher steht da, wie viel es ist. Bei ähnlichen Bildern lässt sich überall mit einem Tipp nur das beste behalten. Alle Bilder einer Gruppe sind ohne Wischen zu sehen. Seitlich wischen wechselt nur noch zwischen «Fotos» und «Alben» und schliesst keine Alben und Unteransichten mehr |
 | 26.12.2026 | Dirk | Lizenz für die App: GPL 3.0. Lizenzhinweise, Bauanleitung und Abschnitt zur Karte für ein öffentliches Repository angepasst. Farbprofile für RAW-Bilder von Fujifilm X-T3, X-T4, X-Pro3 und X100V nach LibRaw 0.22 berichtigt |
 | 26.12.2026 | Dirk | Regler im Bildeditor leichter zu bedienen: Waagrecht über das Bild wischen verstellt den gewählten Regler, die Fläche rund um die Skala greift auch, Minus und Plus ändern um einen Schritt. Bei 0 rasten die Regler spürbar ein. Abheben des Fingers und versehentliches Antippen verstellen nichts mehr. Bei «Dicke» und «Grösse» zieht die ganze Zeile. Ziehen ab Minus oder Plus löst die Zurück-Geste nicht aus. Im Querformat sind in den Unteransichten alle Zeilen zu sehen. RAW-Belichtung zeigt nahe 0 nicht mehr «-0,0 EV» |
@@ -95,7 +96,7 @@ Wird je wieder ein neuer Schlüssel nötig: Mit `apksigner rotate --in signatur/
 Neue Version: `versionCode` und `versionName` in `app/build.gradle` erhöhen, in `app/src/main/assets/neues.txt` ersetzen, was neu ist (eine Zeile je Punkt, die App zeigt es beim Update), in `main` übernehmen, dann «Actions», «Freigabe», «Run workflow».
 
 ### Updates in der App
-Die App sucht beim Öffnen höchstens alle drei Stunden nach einer neuen Version, ab Version 1.10. Ältere muss man einmal von Hand aktualisieren. Sie nimmt das neueste Release von GitHub, niemand muss etwas einstellen. Solange das Repository privat ist, gibt GitHub ohne Anmeldung nichts heraus, dann meldet die App nichts. Seine Adresse steht nur in `Neuerung.java` (`REPO`).
+Die App sucht beim Öffnen höchstens alle drei Stunden nach einer neuen Version, ab Version 1.12. Ältere muss man einmal von Hand aktualisieren. Sie nimmt das neueste Release von GitHub, niemand muss etwas einstellen. Solange das Repository privat ist, gibt GitHub ohne Anmeldung nichts heraus, dann meldet die App nichts. Seine Adresse steht nur in `Neuerung.java` (`REPO`).
 
 Wer lieber Obtainium nutzt: dort «App hinzufügen» wählen und die Adresse dieses Repositorys eintragen, die Voreinstellungen passen. Hat Obtainium, F-Droid oder ein ähnlicher Verwalter die App installiert, sucht und meldet sie selbst nichts, unter «App-Version» steht dann, woher die Updates kommen.
 
@@ -113,7 +114,9 @@ Angeboten wird nur eine Version, die zur App gehört, neuer ist und denselben od
 - `assets/raster.js`: Bilder je Zeile, Auswählen durch Ziehen
 - `assets/ordner.js`, `assets/teilen.js`, `assets/personen.js`: Einstellungen, Umbenennen und Verschieben, Teilen ohne Angaben, Personen von Immich
 - `Offline.java`, `assets/offline.js`: Alben von Immich in Bildschirmgrösse auf dem Handy behalten
-- `assets/bild.js`: ähnliche Bilder, Text im Bild, Einzelbild aus Video, Diashow, HDR
+- `assets/bild.js`: ähnliche Bilder, Text im Bild, Einzelbild aus Video, Diashow
+- `Hdr.java`, `HdrBild.java`: HDR-Fotos erkennen und lesen (JPG, HEIC und AVIF mit Zusatzbild, PNG mit HLG oder PQ)
+- `HdrSteuerung.java`, `HdrFlaeche.java`, `Helligkeit.java`, `assets/hdr.js`: Android zeichnet das HDR-Foto unter der Oberfläche, ab Android 14
 - `assets/aufraeumen.js`: Aufräumen durch Wischen, doppelte Bilder
 - `assets/regeln.js`: Alben nach Regeln, Alben in Alben
 - `assets/stapel.js`: Serienbilder und Stapel

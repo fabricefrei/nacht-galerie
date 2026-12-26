@@ -1,3 +1,4 @@
 Neue Versionen meldet die App jetzt selbst und installiert sie mit einem Tipp.
 Regler beim Bearbeiten sind leichter zu bedienen: Wische waagrecht über das Foto oder tippe auf Minus und Plus.
 Doppelte Bilder räumst du jetzt in einem Schritt auf, und alle Bilder einer Gruppe sind gleich zu sehen.
+HDR-Fotos leuchten auch beim Vergrössern und Verschieben, und HDR-Bilder im Format PNG haben die richtigen Farben.

@@ -56,7 +56,7 @@ async function zuAlbum(a,l,von_){try{const ids=await hochVorher(l),x=await albTu
 if(von_&&!x.nein)await von_();if(INH.has(a.id))albHol(a.id);toast(t);return true}catch(e){albMeld(e);return false}}
 /* aus dem gerade offenen Album nehmen */
 function ausAlbum(l){const a=albIm(S.alb);if(a)return async()=>{await albTu({tu:'raus',id:a.id,ids:l.map(imK)});await albHol(a.id)};const e=albF(S.alb),s=new Set(l.flatMap(p=>[p.id,p.im]));return async()=>{e.ids=e.ids.filter(i=>!s.has(i))}}
-async function albErst(n){const l=albZ(),weg=VERS&&kannWeg()?ausAlbum(l):null;VERS=false;const hin=id=>{ZIEL=null;S.wahl=null;S.tab='album';S.alb=id;B=null;$('#ebene').innerHTML='';suchAuf=false;zeig()};
+async function albErst(n){const l=albZ(),weg=VERS&&kannWeg()?ausAlbum(l):null;VERS=false;const hin=id=>{ZIEL=null;S.wahl=null;S.tab='album';S.alb=id;B=null;hdEnde();$('#ebene').innerHTML='';suchAuf=false;zeig()};
 if(!IM.da||IAF||NEUW==='app'){ALB.unshift({id:++albNr,n,ids:l.map(p=>p.id)});zuBl();if(weg)await weg();hin(null);toast('Album «'+n+'» erstellt');return}
 zuBl();try{const ids=await hochVorher(l),x=await albTu({tu:'neu',name:n,ids});if(weg)await weg();hin('m:'+x.id);albHol(x.id);toast('Album «'+n+'» auf Immich erstellt','Teilen',()=>teilB(albIm('m:'+x.id)))}catch(e){albMeld(e)}}
 
