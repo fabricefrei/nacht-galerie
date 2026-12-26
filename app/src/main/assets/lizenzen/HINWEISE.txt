@@ -1,10 +1,14 @@
-Nacht Galerie: Hinweise zu Teilen von anderen
+Nacht Galerie: Lizenz und Hinweise zu Teilen von anderen
 
-Diese Hinweise gelten nur für die genannten Teile. Für die App selbst ist damit keine Lizenz festgelegt.
+Copyright (C) 2026 Die Mitwirkenden der Nacht-Galerie
+Die App ist freie Software unter der GNU General Public License, Version 3. Sie kommt ohne jede Gewährleistung. Der Text steht in GPL-3.0.txt.
+Quelltext: https://github.com/fabricefrei/nacht-galerie
+
+Für die folgenden Teile gelten die Lizenzen, die jeweils dabeistehen.
 
 
 RAW-Decoder (assets/rawdecoder.js)
-Die Farbprofile der Kameras und die Tabellen zum Entpacken von Nikon-Dateien stammen aus LibRaw. Der Teil für Fujifilm-Dateien folgt LibRaw eng.
+Die Farbprofile der Kameras und die Tabellen zum Entpacken von Nikon-Dateien stammen aus LibRaw. Die Teile für Fujifilm- und Sony-Dateien folgen LibRaw eng.
 Sie wurden dafür nach JavaScript übertragen und gekürzt.
 
 LibRaw: Raw images processing library
