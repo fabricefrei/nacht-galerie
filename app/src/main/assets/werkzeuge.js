@@ -123,8 +123,8 @@ return`<div class="zl sc">${BKN.map(k=>wzKn('bereg',b.a[k]||0,REG.find(r=>r[0]==
 re(E,e){const n=(e.re||[]).length;return`<p class="eh">Flecken antippen oder überstreichen. Mit zwei Fingern vergrössern.</p><div class="regl"><span style="font-size:calc(14px*var(--k,1));font-weight:600">Grösse</span>${regler('erg',8,140,E.rg)}</div><div class="zl mitte"><button class="ch" data-a="reand" ${n?'':'disabled style="opacity:.4"'}>Andere Quelle</button><button class="ch" data-a="reweg" ${n?'':'disabled style="opacity:.4"'}>Letzte entfernen</button></div>`}};
 const PANN={
 fa(E,e){radAn('eh',v=>(v>0?'+':'')+v,v=>{e.hm||=FMI.map(()=>[0,0,0]);e.hm[E.fk][E.fm]=v;neu(2)})},ku(){kurvAn();requestAnimationFrame(kurvMal)},
-be(E,e,q){const b=E.bs!==null&&e.be?.[E.bs];if(!b)return;radAn('eb',v=>(v>0?'+':'')+v,v=>{b.a[E.br]=v;const k=q.querySelector('.kn.an');k.firstElementChild.textContent=v;k.classList.toggle('ge',!!v);neu(2)});const g=$('#ebg');if(g){fuell(g);g.oninput=()=>{E.bg=+g.value;kringel(E.bg)}}},
-re(E){const g=$('#erg');fuell(g);g.oninput=()=>{E.rg=+g.value;kringel(E.rg)}}};
+be(E,e,q){const b=E.bs!==null&&e.be?.[E.bs];if(!b)return;radAn('eb',v=>(v>0?'+':'')+v,v=>{b.a[E.br]=v;const k=q.querySelector('.kn.an');k.firstElementChild.textContent=v;k.classList.toggle('ge',!!v);neu(2)});reglAn('ebg',v=>{E.bg=v;kringel(v)})},
+re(E){reglAn('erg',v=>{E.rg=v;kringel(v)})}};
 /* Grösse des Pinsels kurz zeigen */
 function kringel(n){const E=ED,w=$('#wert'),p=n/1000*E.bw;w.hidden=false;w.innerHTML=`<i style="display:block;width:${p}px;height:${p}px;border-radius:50%;background:rgba(255,69,58,.7)"></i>`;clearTimeout(E.wt);E.wt=setTimeout(()=>w.hidden=true,700)}
 

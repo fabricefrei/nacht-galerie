@@ -248,15 +248,15 @@ public class MainActivity extends Activity implements Medien.Fenster {
         return "{\"darf\":" + darfLesen() + ",\"alles\":" + darfAlles() + ",\"ohneNachfrage\":" + ohne + ",\"kannOhne\":" + (Build.VERSION.SDK_INT >= 31) + ",\"ort\":" + hat(Manifest.permission.ACCESS_MEDIA_LOCATION) + ",\"hdr\":" + hdr + "}";
     }
 
-    /** Ecken des Zuschnitts von der Zurück-Geste ausnehmen. Android erlaubt je Seite höchstens 200 dp. */
+    /** Griffe und Regler im Editor von der Zurück-Geste ausnehmen: je Stelle Mitte und halbe Höhe in dp. Android erlaubt je Seite höchstens 200 dp. */
     private void ecken(String[] t) {
         if (web == null) return;
         float d = getResources().getDisplayMetrics().density;
         int breit = Math.round(48 * d);
-        int halb = Math.round(48 * d);
         List<Rect> l = new ArrayList<>();
-        for (int n = 1; n < t.length && t.length == 3; n++) {
+        for (int n = 1; n + 1 < t.length; n += 2) {
             int y = Math.round(Integer.parseInt(t[n]) * d);
+            int halb = Math.round(Integer.parseInt(t[n + 1]) * d);
             l.add(new Rect(0, y - halb, breit, y + halb));
             l.add(new Rect(web.getWidth() - breit, y - halb, web.getWidth(), y + halb));
         }
@@ -305,6 +305,10 @@ public class MainActivity extends Activity implements Medien.Fenster {
                 return true;
             case "osm":
                 runOnUiThread(() -> starte(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.openstreetmap.org/copyright"))));
+                return true;
+            case "installieren":
+                runOnUiThread(() -> starte(new Intent(Intent.ACTION_VIEW).setDataAndType(uris.get(0), "application/vnd.android.package-archive")
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK)));
                 return true;
             case "kamera":
                 runOnUiThread(() -> starte(new Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)));
