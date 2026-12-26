@@ -34,25 +34,68 @@ final class Angaben {
     }
 
     /**
-     * Behält nur, was zum Bild selbst gehört, dazu Farbprofil und Drehung. Alles nach dem Ende des Bilds fällt weg:
-     * Dort hängen bewegte Fotos und Zusatzbilder, oft mit eigenen Ortsangaben.
+     * Behält nur, was zum Bild selbst gehört, dazu Farbprofil, Drehung und das HDR-Zusatzbild. Alles andere nach dem Ende des Bilds
+     * fällt weg: Dort hängen bewegte Fotos und weitere Bilder, oft mit eigenen Ortsangaben.
      */
     private static byte[] jpg(byte[] b) {
-        ByteArrayOutputStream kopf = new ByteArrayOutputStream();
-        ByteArrayOutputStream rest = new ByteArrayOutputStream(b.length);
+        Teil t = teil(b, 0);
+        Teil z = t.hdr() ? zusatzbild(b, t.ende) : null;
+        if (z == null) return zusammen(t, null, null, null);
+        // Von den Angaben zum Zusatzbild bleiben nur die Zahlen, neu geschrieben
+        byte[] bild = zusammen(z, z.xmp == null ? null : werte(z.xmp), z.iso, null);
+        byte[] xmp = verzeichnis(bild.length, t.xmp != null);
+        int laenge = zusammen(t, xmp, t.iso, new byte[MPF]).length;
+        int vorher = 2 + t.kopf.size() + (t.drehung > 1 ? 36 : 0) + xmp.length + (t.iso == null ? 0 : t.iso.length);
+        byte[] haupt = zusammen(t, xmp, t.iso, mpf(laenge, bild.length, vorher + 8));
+        byte[] o = Arrays.copyOf(haupt, haupt.length + bild.length);
+        System.arraycopy(bild, 0, o, haupt.length, bild.length);
+        return o;
+    }
+
+    private static final String XMP = "http://ns.adobe.com/xap/1.0/\0";
+    private static final String HDR = "http://ns.adobe.com/hdr-gain-map/1.0/";
+    private static final String ISO = "urn:iso:std:iso:ts:21496:-1\0";
+    /** Länge des Abschnitts, der auf das Zusatzbild zeigt. */
+    private static final int MPF = 90;
+
+    /** Ein JPG aus der Datei, schon ohne Zusatzdaten. */
+    private static final class Teil {
+        final ByteArrayOutputStream kopf = new ByteArrayOutputStream();
+        final ByteArrayOutputStream rest = new ByteArrayOutputStream();
         int drehung = 1;
-        int p = 2;
+        /** Stelle nach dem Bild. */
+        int ende;
+        /** Beschreibung des HDR-Zusatzbilds als Text oder als Abschnitt nach ISO 21496-1, sonst null. */
+        String xmp;
+        byte[] iso;
+
+        boolean hdr() {
+            return xmp != null || iso != null;
+        }
+    }
+
+    private static Teil teil(byte[] b, int start) {
+        Teil t = new Teil();
+        int p = start + 2;
         while (true) {
             if ((b[p] & 255) != 0xFF) throw new IllegalArgumentException();
             while ((b[p + 1] & 255) == 0xFF) p++;
             int m = b[p + 1] & 255;
-            if (m == 0xD9) break;
+            if (m == 0xD9) {
+                t.ende = p + 2;
+                return t;
+            }
             int n = 2 + zwei(b, p + 2);
             if (n < 4 || p + n > b.length) throw new IllegalArgumentException();
             boolean zusatz = m >= 0xE0 && m <= 0xEF || m == 0xFE;
-            if (m == 0xE1 && hat(b, p + 4, "Exif")) drehung = drehung(b, p + 10, p + n);
-            if (m == 0xE0 && hat(b, p + 4, "JFIF")) kopf.write(b, p, n);
-            else if (!zusatz || m == 0xE2 && hat(b, p + 4, "ICC_PROFILE") || m == 0xEE && hat(b, p + 4, "Adobe")) rest.write(b, p, n);
+            if (m == 0xE1 && hat(b, p + 4, "Exif")) t.drehung = drehung(b, p + 10, p + n);
+            if (m == 0xE1 && t.xmp == null && hat(b, p + 4, XMP)) {
+                String x = new String(b, p + 4, n - 4, StandardCharsets.UTF_8);
+                if (x.contains(HDR)) t.xmp = x;
+            }
+            if (m == 0xE2 && t.iso == null && hat(b, p + 4, ISO)) t.iso = Arrays.copyOfRange(b, p, p + n);
+            if (m == 0xE0 && hat(b, p + 4, "JFIF")) t.kopf.write(b, p, n);
+            else if (!zusatz || m == 0xE2 && hat(b, p + 4, "ICC_PROFILE") || m == 0xEE && hat(b, p + 4, "Adobe")) t.rest.write(b, p, n);
             p += n;
             if (m != 0xDA) continue;
             // Bilddaten bis zum nächsten Abschnitt. FF00 und FFD0 bis FFD7 gehören dazu.
@@ -60,23 +103,96 @@ final class Angaben {
             while (p + 1 < b.length && ((b[p] & 255) != 0xFF || b[p + 1] == 0 || (b[p + 1] & 255) >= 0xD0 && (b[p + 1] & 255) <= 0xD7)) p++;
             if (p + 1 >= b.length) {
                 // Abgeschnittene Datei: zeigen, was da ist
-                rest.write(b, a, b.length - a);
-                break;
+                t.rest.write(b, a, b.length - a);
+                t.ende = b.length;
+                return t;
             }
-            rest.write(b, a, p - a);
+            t.rest.write(b, a, p - a);
         }
-        ByteArrayOutputStream o = new ByteArrayOutputStream(rest.size() + 64);
+    }
+
+    private static byte[] zusammen(Teil t, byte[] xmp, byte[] iso, byte[] mpf) {
+        ByteArrayOutputStream o = new ByteArrayOutputStream(t.rest.size() + 2048);
         o.write(0xFF);
         o.write(0xD8);
-        o.write(kopf.toByteArray(), 0, kopf.size());
-        if (drehung > 1) {
-            byte[] e = {(byte) 0xFF, (byte) 0xE1, 0, 34, 'E', 'x', 'i', 'f', 0, 0, 'M', 'M', 0, 42, 0, 0, 0, 8, 0, 1, 1, 0x12, 0, 3, 0, 0, 0, 1, 0, (byte) drehung, 0, 0, 0, 0, 0, 0};
+        o.write(t.kopf.toByteArray(), 0, t.kopf.size());
+        if (t.drehung > 1) {
+            byte[] e = {(byte) 0xFF, (byte) 0xE1, 0, 34, 'E', 'x', 'i', 'f', 0, 0, 'M', 'M', 0, 42, 0, 0, 0, 8, 0, 1, 1, 0x12, 0, 3, 0, 0, 0, 1, 0, (byte) t.drehung, 0, 0, 0, 0, 0, 0};
             o.write(e, 0, e.length);
         }
-        o.write(rest.toByteArray(), 0, rest.size());
+        for (byte[] x : new byte[][]{xmp, iso, mpf}) if (x != null) o.write(x, 0, x.length);
+        o.write(t.rest.toByteArray(), 0, t.rest.size());
         o.write(0xFF);
         o.write(0xD9);
         return o.toByteArray();
+    }
+
+    // ---- HDR-Zusatzbild (Ultra HDR) ----
+
+    /** Das erste angehängte JPG, das sich als HDR-Zusatzbild ausweist, oder null. */
+    private static Teil zusatzbild(byte[] b, int von) {
+        for (int p = von; p + 4 < b.length; p++) {
+            if ((b[p] & 255) != 0xFF || (b[p + 1] & 255) != 0xD8 || (b[p + 2] & 255) != 0xFF) continue;
+            try {
+                Teil t = teil(b, p);
+                if (t.xmp != null && !t.xmp.contains("GainMapMax")) t.xmp = null;
+                if (t.hdr()) return t;
+                p = t.ende - 1;
+            } catch (IndexOutOfBoundsException | IllegalArgumentException e) {
+                // Kein ganzes JPG, weitersuchen
+            }
+        }
+        return null;
+    }
+
+    private static byte[] werte(String xmp) {
+        StringBuilder a = new StringBuilder();
+        StringBuilder l = new StringBuilder();
+        for (String k : new String[]{"Version", "GainMapMin", "GainMapMax", "Gamma", "OffsetSDR", "OffsetHDR", "HDRCapacityMin", "HDRCapacityMax", "BaseRenditionIsHDR"}) {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("hdrgm:" + k + "\\s*=\\s*[\"']([-+.0-9eE]+|True|False)[\"']").matcher(xmp);
+            if (m.find()) {
+                a.append(" hdrgm:").append(k).append("=\"").append(m.group(1)).append('"');
+                continue;
+            }
+            // Je Farbe ein eigener Wert, oder ein einzelner als Element
+            m = java.util.regex.Pattern.compile("<hdrgm:" + k + "\\s*>(.*?)</hdrgm:" + k + "\\s*>", java.util.regex.Pattern.DOTALL).matcher(xmp);
+            if (!m.find()) continue;
+            StringBuilder w = new StringBuilder();
+            int n = 0;
+            String erster = "";
+            java.util.regex.Matcher z = java.util.regex.Pattern.compile("(?:^|>)\\s*([-+.0-9eE]+|True|False)\\s*(?:<|$)").matcher(m.group(1));
+            for (int p = 0; z.find(p); p = z.end(1)) {
+                if (n++ == 0) erster = z.group(1);
+                w.append("<rdf:li>").append(z.group(1)).append("</rdf:li>");
+            }
+            if (n == 1) a.append(" hdrgm:").append(k).append("=\"").append(erster).append('"');
+            else if (n > 1) l.append("<hdrgm:").append(k).append("><rdf:Seq>").append(w).append("</rdf:Seq></hdrgm:").append(k).append('>');
+        }
+        return xmp(a.toString(), l.toString());
+    }
+
+    private static byte[] verzeichnis(int laenge, boolean version) {
+        String e = "<rdf:li rdf:parseType=\"Resource\"><Container:Item Item:Semantic=\"";
+        return xmp(" xmlns:Container=\"http://ns.google.com/photos/1.0/container/\" xmlns:Item=\"http://ns.google.com/photos/1.0/container/item/\"" + (version ? " hdrgm:Version=\"1.0\"" : ""),
+                "<Container:Directory><rdf:Seq>" + e + "Primary\" Item:Mime=\"image/jpeg\"/></rdf:li>" + e + "GainMap\" Item:Mime=\"image/jpeg\" Item:Length=\"" + laenge + "\"/></rdf:li></rdf:Seq></Container:Directory>");
+    }
+
+    private static byte[] xmp(String angaben, String inhalt) {
+        byte[] t = (XMP + "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"><rdf:Description rdf:about=\"\" xmlns:hdrgm=\"" + HDR + "\"" + angaben + ">"
+                + inhalt + "</rdf:Description></rdf:RDF></x:xmpmeta>").getBytes(StandardCharsets.UTF_8);
+        return java.nio.ByteBuffer.allocate(t.length + 4).putShort((short) 0xFFE1).putShort((short) (t.length + 2)).put(t).array();
+    }
+
+    /** Verweis auf das Zusatzbild nach dem Multi-Picture Format. Entfernungen zählen ab der Stelle nach der Kennung. */
+    private static byte[] mpf(int haupt, int zusatz, int ab) {
+        java.nio.ByteBuffer d = java.nio.ByteBuffer.allocate(MPF);
+        d.putShort((short) 0xFFE2).putShort((short) (MPF - 2)).put(new byte[]{'M', 'P', 'F', 0, 'M', 'M', 0, 42}).putInt(8).putShort((short) 3);
+        d.putShort((short) 0xB000).putShort((short) 7).putInt(4).put(new byte[]{'0', '1', '0', '0'});
+        d.putShort((short) 0xB001).putShort((short) 4).putInt(1).putInt(2);
+        d.putShort((short) 0xB002).putShort((short) 7).putInt(32).putInt(50).putInt(0);
+        d.putInt(0x030000).putInt(haupt).putInt(0).putInt(0);
+        d.putInt(0).putInt(zusatz).putInt(haupt - ab).putInt(0);
+        return d.array();
     }
 
     private static int zwei(byte[] b, int p) {

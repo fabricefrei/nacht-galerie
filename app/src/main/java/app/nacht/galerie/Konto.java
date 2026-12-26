@@ -225,6 +225,9 @@ final class Konto {
             neues().delete();
             File[] l = new File(k.getCacheDir(), "immich").listFiles();
             if (l != null) for (File f : l) f.delete();
+            l = new File(k.getCacheDir(), "hdr").listFiles();
+            if (l != null) for (File f : l) f.delete();
+            k.getSharedPreferences("hdr-original", Context.MODE_PRIVATE).edit().clear().apply();
         }
     }
 

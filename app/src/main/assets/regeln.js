@@ -19,7 +19,7 @@ const inDa=k=>k.startsWith('m:')?IA.some(a=>'m:'+a.id===k):ALB.some(a=>String(a.
 const inAlle=()=>[...(IM.da&&!S.pick?IA.map(a=>['m:'+a.id,a.n]):[]),...ALB.map(a=>[String(a.id),a.n])],inKinder=k=>inAlle().filter(([q])=>albMut(q)===k);
 /* Liegt k irgendwo unter ob? */
 const inUnter=(k,ob)=>{for(let n=0;k&&n<50;n++){if(k===ob)return true;k=EIN.in[k]}return false};
-const kachelE=a=>{const k=String(a.id),l=inA(a);let h=kachel(a.id,a.n,l,(a.r?', automatisch':'')+inZahl(k));if(!l.length){const b=inBild(k);if(b)h=h.replace(ic('album',34),()=>b)}return albMut(k)&&S.alb===null&&!suchAuf?inTief(h):h},inTief=h=>h.replace('<button ','<button data-tief="1" hidden ');
+const kachelE=a=>{const k=String(a.id),l=inA(a);let h=kachel(a.id,a.n,l,(a.r?', automatisch':'')+inZahl(k));if(!l.length){const b=inBild(k);if(b)h=h.replace(ic('album',34),()=>b)}const m=albMut(k);/* Liegt es in einem ausgeblendeten Album von Immich, steht es oben, sonst wäre es nicht zu finden */return m&&(EIN.ial||!m.startsWith('m:'))&&S.alb===null&&!suchAuf?inTief(h):h},inTief=h=>h.replace('<button ','<button data-tief="1" hidden ');
 const inKachel=k=>k.startsWith('m:')?kachelI(IA.find(a=>'m:'+a.id===k)):kachelE(ALB.find(a=>String(a.id)===k)),inReihe=k=>{const l=S.wahl?[]:inKinder(k);return l.length?`<div class="alb" style="padding-bottom:18px">${l.map(([q])=>inKachel(q)).join('')}</div>`:''};
 const inZahl=k=>{const n=inKinder(k).length;return n?', '+mz(n,'Album','Alben'):''};
 /* Titelbild aus einem Album darin, wenn das obere selbst keine Bilder hat */

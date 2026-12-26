@@ -43,9 +43,6 @@ final class Medien implements MiniServer.Quelle {
         /** Datei, die eine andere App zum Öffnen übergeben hat. */
         Uri fremd(int nr);
 
-        /** Zeigt ein Foto mit HDR in voller Helligkeit, null nimmt es wieder weg. false, wenn das Foto kein HDR hat. */
-        boolean hell(ImageDecoder.Source quelle) throws IOException;
-
         String status();
     }
 
@@ -95,13 +92,13 @@ final class Medien implements MiniServer.Quelle {
                         // Dann das Vorschaubild von Android nehmen
                     }
                 }
-                return (t[1].startsWith("x") ? jpeg(dekodiere(uri(t[1], f), 400), 84) : jpeg(r.loadThumbnail(uri(t[1], f), new Size(400, 400), null), 84)).merken();
+                return MiniServer.Antwort.bytes("image/jpeg", mini(t[1], f)).merken();
             case "gross":
-                return jpeg("1".equals(f.get("raw")) ? rawBild(uri(t[1], f), 2560) : dekodiere(uri(t[1], f), 2560), 91).merken();
+                return jpeg("1".equals(f.get("raw")) ? rawBild(uri(t[1], f), 2560) : normal(uri(t[1], f), 2560), 91).merken();
             case "edit":
-                return jpeg(dekodiere(uri(t[1], f), 6400), 97);
+                return jpeg(normal(uri(t[1], f), 6400), 97);
             case "datei":
-                return datei(uri(t[1], f));
+                return "1".equals(f.get("vid")) ? datei(uri(t[1], f)) : ohneHdr(datei(uri(t[1], f)));
             case "info":
                 return MiniServer.Antwort.json(info(uri(t[1], f)));
             case "sichern":
@@ -116,8 +113,6 @@ final class Medien implements MiniServer.Quelle {
                 c.setPrimaryClip(android.content.ClipData.newPlainText("Text", lesen(inhalt).getString("text")));
                 return MiniServer.Antwort.json("{\"ok\":true}");
             }
-            case "hdr":
-                return post ? MiniServer.Antwort.json("{\"ok\":" + hdr(t.length > 1 ? t[1] : "", f) + "}") : null;
             case "update":
                 return update(t.length > 1 ? t[1] : "", post ? lesen(inhalt) : null);
             case "offline":
@@ -153,23 +148,6 @@ final class Medien implements MiniServer.Quelle {
             return MiniServer.Antwort.bytes(typ, alles(in));
         } catch (java.io.FileNotFoundException e) {
             return null;
-        }
-    }
-
-    private boolean hdr(String id, Map<String, String> f) throws IOException {
-        if (id.isEmpty()) return fenster.hell(null);
-        if (!id.startsWith("i")) return fenster.hell(ImageDecoder.createSource(r, uri(id, f)));
-        // Nur das Original enthält HDR, nicht die Vorschau von Immich. Mobile Daten verbraucht die App dafür nicht.
-        android.net.ConnectivityManager c = k.getSystemService(android.net.ConnectivityManager.class);
-        if (c.isActiveNetworkMetered()) return false;
-        File tmp = File.createTempFile("hdr", null, k.getCacheDir());
-        try {
-            try (OutputStream o = new FileOutputStream(tmp)) {
-                new Konto(k).immich().laden(id.substring(1), o);
-            }
-            return fenster.hell(ImageDecoder.createSource(tmp));
-        } finally {
-            tmp.delete();
         }
     }
 
@@ -262,10 +240,212 @@ final class Medien implements MiniServer.Quelle {
     }
 
     private static MiniServer.Antwort jpeg(Bitmap b, int q) {
+        return MiniServer.Antwort.bytes("image/jpeg", alsJpeg(b, q));
+    }
+
+    private static byte[] alsJpeg(Bitmap b, int q) {
+        // Sonst schreibt Android das HDR-Zusatzbild mit, und die Oberfläche zeigt je nach Handy nur schwarz
+        if (HdrBild.GEHT) ohneGainmap(b);
         ByteArrayOutputStream o = new ByteArrayOutputStream(262144);
         b.compress(Bitmap.CompressFormat.JPEG, q, o);
         b.recycle();
-        return MiniServer.Antwort.bytes("image/jpeg", o.toByteArray());
+        return o.toByteArray();
+    }
+
+    @android.annotation.TargetApi(34)
+    private static void ohneGainmap(Bitmap b) {
+        if (b.hasGainmap()) b.setGainmap(null);
+    }
+
+    // ---- HDR ----
+
+    File hdrAblage() {
+        return new File(k.getCacheDir(), "hdr");
+    }
+
+    Immich immich() throws IOException {
+        return new Konto(k).immich();
+    }
+
+    ImageDecoder.Source quelle(String id) {
+        return ImageDecoder.createSource(r, uri(id, java.util.Collections.emptyMap()));
+    }
+
+    private InputStream auf(Uri u) throws IOException {
+        InputStream in = "file".equals(u.getScheme()) ? new FileInputStream(u.getPath()) : r.openInputStream(u);
+        if (in == null) throw new IOException("Datei nicht lesbar");
+        return in;
+    }
+
+    private int art(Uri u) {
+        try (InputStream in = auf(u)) {
+            return Hdr.art(Hdr.anfang(in));
+        } catch (IOException | RuntimeException e) {
+            return Hdr.KEIN;
+        }
+    }
+
+    /** Fremde Dateien zählt jedes Fenster ab x0, darum gehört ihre Adresse in den Namen. */
+    private static String name(String id, Uri u) {
+        return id.startsWith("x") ? id + "-" + Integer.toHexString(u.toString().hashCode()) : id;
+    }
+
+    /** Datei für die HDR-Anzeige oder null, wenn das Foto kein HDR enthält. */
+    File hdrDatei(String id, String mime, String stand) throws IOException {
+        if (mime.startsWith("video/")) return null;
+        Uri u = uri(id, java.util.Collections.emptyMap());
+        if (art(u) == Hdr.KEIN) return null;
+        // Fremde Dateien haben keine feste Kennung, deshalb nie eine frühere Kopie nehmen
+        return kopie("h-" + name(id, u) + "-" + stand, id.startsWith("x"), o -> {
+            try (InputStream in = auf(u)) {
+                kopiere(in, o);
+            }
+        });
+    }
+
+    private File hdrPlatz(String id, String stand) {
+        return new File(hdrAblage(), "o-" + id + "-" + stand);
+    }
+
+    boolean hdrOriginalDa(String id, String stand) {
+        return hdrPlatz(id, stand).length() > 0;
+    }
+
+    /** Steckt im Original auf dem Server HDR? Die Antwort wird gemerkt. */
+    boolean hdrOriginal(Immich im, String id, String stand) throws IOException {
+        if (!id.matches("[0-9a-fA-F-]{36}") || !stand.matches("[0-9]+")) return false;
+        if (hdrOriginalDa(id, stand)) return true;
+        android.content.SharedPreferences m = k.getSharedPreferences("hdr-original", Context.MODE_PRIVATE);
+        String s = merk(id, stand);
+        if (m.contains(s)) return m.getBoolean(s, false);
+        boolean ja = Hdr.art(im.anfang(id)) != Hdr.KEIN;
+        if (m.getAll().size() > 5000) m.edit().clear().apply();
+        m.edit().putBoolean(s, ja).apply();
+        return ja;
+    }
+
+    /** Nach einem Android-Update neu prüfen, dann lassen sich vielleicht mehr Formate lesen. */
+    private static String merk(String id, String stand) {
+        return id + "-" + stand + "-" + android.os.Build.VERSION.SDK_INT;
+    }
+
+    /** Das Original sah nach HDR aus, Android kann es aber nicht lesen: nicht jedes Mal wieder laden. */
+    void hdrKeines(String id, String stand) {
+        hdrPlatz(id, stand).delete();
+        k.getSharedPreferences("hdr-original", Context.MODE_PRIVATE).edit().putBoolean(merk(id, stand), false).apply();
+    }
+
+    File hdrLaden(Immich im, String id, String stand, java.util.function.BooleanSupplier weiter) throws IOException {
+        return kopie("o-" + id + "-" + stand, false, o -> im.laden(id, HdrSteuerung.abbrechbar(o, weiter)));
+    }
+
+    private interface Schreiber {
+        void schreibe(OutputStream o) throws IOException;
+    }
+
+    private File kopie(String name, boolean neu, Schreiber s) throws IOException {
+        File ordner = hdrAblage();
+        ordner.mkdirs();
+        File z = new File(ordner, name);
+        if (!neu && z.length() > 0) {
+            z.setLastModified(System.currentTimeMillis());
+            return z;
+        }
+        File t = File.createTempFile("neu", null, ordner);
+        try {
+            try (OutputStream o = new java.io.BufferedOutputStream(new FileOutputStream(t), 65536)) {
+                s.schreibe(o);
+            }
+            if (!t.renameTo(z)) throw new IOException("Der Zwischenspeicher ist voll");
+        } finally {
+            t.delete();
+        }
+        platzMachen(ordner, z);
+        return z;
+    }
+
+    /** Höchstens 800 MB. Was am längsten nicht gebraucht wurde, geht zuerst. */
+    static synchronized void platzMachen(File ordner, File behalten) {
+        File[] l = ordner.listFiles();
+        if (l == null) return;
+        long n = 0;
+        for (File f : l) n += f.length();
+        java.util.Arrays.sort(l, java.util.Comparator.comparingLong(File::lastModified));
+        for (File f : l) {
+            if (n <= 800_000_000L) return;
+            // Angefangene Dateien gehören jemand anderem
+            if (f.equals(behalten) || f.getName().startsWith("neu")) continue;
+            n -= f.length();
+            f.delete();
+        }
+    }
+
+    /** Bild für die Oberfläche. HDR-PNGs rechnet die App selbst um, Android macht daraus flaue Bilder. */
+    private Bitmap normal(Uri u, int max) throws IOException {
+        if (art(u) != Hdr.PNG) return dekodiere(u, max);
+        if ("file".equals(u.getScheme())) return normal(new File(u.getPath()), max);
+        File t = File.createTempFile("png", null, k.getCacheDir());
+        try {
+            try (InputStream in = auf(u); OutputStream o = new FileOutputStream(t)) {
+                kopiere(in, o);
+            }
+            return normal(t, max);
+        } finally {
+            t.delete();
+        }
+    }
+
+    private Bitmap normal(File f, int max) throws IOException {
+        Hdr.Info i;
+        try (InputStream in = new java.io.BufferedInputStream(new FileInputStream(f))) {
+            i = Hdr.png(in);
+        }
+        if (i == null) return dekodiere(Uri.fromFile(f), max);
+        // Jeweils nur eins, grosse PNGs brauchen viel Speicher
+        synchronized (Hdr.class) {
+            return HdrBild.normal(f, i, max, hdrAblage());
+        }
+    }
+
+    private byte[] mini(String id, Map<String, String> f) throws IOException {
+        Uri u = uri(id, f);
+        boolean png = !"1".equals(f.get("vid")) && "image/png".equals(r.getType(u)) && art(u) == Hdr.PNG;
+        if (!png) return alsJpeg(id.startsWith("x") ? dekodiere(u, 400) : r.loadThumbnail(u, new Size(400, 400), null), 84);
+        File z = kopie("m-" + name(id, u) + "-" + Long.parseLong(f.getOrDefault("g", "0")), id.startsWith("x"), o -> o.write(alsJpeg(normal(u, 720), 84)));
+        try (InputStream in = new FileInputStream(z)) {
+            return alles(in);
+        }
+    }
+
+    /** Originaldatei für Vergrösserung und Editor, aber ohne HDR-Teile, mit denen die Oberfläche nicht umgehen kann. */
+    private MiniServer.Antwort ohneHdr(MiniServer.Antwort a) throws IOException {
+        if (!a.typ.startsWith("image/") && !a.typ.startsWith("application/octet-stream")) return a;
+        InputStream in = a.daten;
+        try {
+            byte[] v = Hdr.anfang(in);
+            int art = Hdr.art(v);
+            InputStream ganz = new java.io.SequenceInputStream(new java.io.ByteArrayInputStream(v), in);
+            if (art != Hdr.ULTRA && art != Hdr.PNG) return new MiniServer.Antwort(a.code, a.typ, ganz, a.laenge);
+            try (InputStream zu = ganz) {
+                if (art == Hdr.ULTRA) {
+                    byte[] b = alles(zu);
+                    if (a.laenge > 0 && b.length != a.laenge) throw new IOException("Die Übertragung ist abgebrochen");
+                    return MiniServer.Antwort.bytes("image/jpeg", Hdr.ohneGainmap(b));
+                }
+                File t = File.createTempFile("png", null, k.getCacheDir());
+                try {
+                    try (OutputStream o = new FileOutputStream(t)) {
+                        kopiere(zu, o);
+                    }
+                    return jpeg(normal(t, 6400), 97);
+                } finally {
+                    t.delete();
+                }
+            }
+        } catch (IOException | RuntimeException e) {
+            in.close();
+            throw e;
+        }
     }
 
     private MiniServer.Antwort datei(Uri u) throws IOException {
@@ -281,11 +461,12 @@ final class Medien implements MiniServer.Quelle {
         Immich im = new Konto(k).immich();
         boolean video = "1".equals(f.get("vid"));
         String stand = f.getOrDefault("g", "0");
-        if (art.equals("thumb")) return MiniServer.Antwort.bytes("image/webp", im.vorschau(id, "thumbnail", stand)).merken();
-        if (art.equals("gross")) return MiniServer.Antwort.bytes("image/jpeg", im.vorschau(id, "preview", stand)).merken();
+        if (art.equals("thumb")) return MiniServer.Antwort.bytes("image/webp", Hdr.ohneGainmap(im.vorschau(id, "thumbnail", stand))).merken();
+        if (art.equals("gross")) return MiniServer.Antwort.bytes("image/jpeg", Hdr.ohneGainmap(im.vorschau(id, "preview", stand))).merken();
         if (art.equals("datei")) {
-            File fest = video ? im.festDatei(id, "video", Long.parseLong(stand)) : null;
-            return fest != null ? new MiniServer.Antwort(200, "video/mp4", new FileInputStream(fest), fest.length()) : im.datei(id, video, f.get("~range"));
+            if (!video) return ohneHdr(im.datei(id, false, null));
+            File fest = im.festDatei(id, "video", Long.parseLong(stand));
+            return fest != null ? new MiniServer.Antwort(200, "video/mp4", new FileInputStream(fest), fest.length()) : im.datei(id, true, f.get("~range"));
         }
         // HEIC und Ähnliches: Original laden und von Android umwandeln lassen
         File tmp = File.createTempFile("server", null, k.getCacheDir());
@@ -293,7 +474,7 @@ final class Medien implements MiniServer.Quelle {
             try (OutputStream o = new FileOutputStream(tmp)) {
                 im.laden(id, o);
             }
-            return jpeg(dekodiere(Uri.fromFile(tmp), 6400), 97);
+            return jpeg(normal(tmp, 6400), 97);
         } finally {
             tmp.delete();
         }
@@ -307,7 +488,7 @@ final class Medien implements MiniServer.Quelle {
                 byte[] b = new byte[65536];
                 for (int n; (n = inhalt.read(b)) > 0; ) o.write(b, 0, n);
             }
-            return jpeg(dekodiere(Uri.fromFile(tmp), 6400), 97);
+            return jpeg(normal(tmp, 6400), 97);
         } finally {
             tmp.delete();
         }
@@ -416,7 +597,7 @@ final class Medien implements MiniServer.Quelle {
                 return MiniServer.Antwort.json("{}");
             case "teilen":
                 Video.bereit();
-                auftrag(() -> teilenOhne(q.getJSONArray("l")));
+                auftrag(() -> teilenOhne(q.getJSONArray("l"), q.optBoolean("orig")));
                 return MiniServer.Antwort.json("{}");
             case "hoch":
                 auftrag(() -> Hochladen.einzeln(k, q.getLong("id")));
@@ -438,8 +619,12 @@ final class Medien implements MiniServer.Quelle {
         }
     }
 
-    /** Kopien ohne Ort, Kamera und Zeit anlegen und diese teilen. Die Originale bleiben unverändert. */
-    private String teilenOhne(JSONArray l) throws Exception {
+    /**
+     * Kopien ohne Ort, Kamera und Zeit anlegen und diese teilen. Die Originale bleiben unverändert.
+     *
+     * @param orig alles unverändert teilen. Nur was allein auf Immich liegt, braucht dann eine Kopie.
+     */
+    private String teilenOhne(JSONArray l, boolean orig) throws Exception {
         File alle = new File(k.getCacheDir(), "teilen");
         // Die andere App liest vielleicht noch, darum bleiben die Kopien einen Tag liegen
         File[] frueher = alle.listFiles();
@@ -456,6 +641,21 @@ final class Medien implements MiniServer.Quelle {
             JSONArray z = l.getJSONArray(i);
             String id = z.getString(0);
             boolean video = z.getInt(1) == 1;
+            if (orig) {
+                if (Video.abgebrochen()) throw new Video.Abgebrochen();
+                if (!id.startsWith("i")) {
+                    fertig.add(uri(id, java.util.Collections.singletonMap("vid", video ? "1" : "0")));
+                    continue;
+                }
+                String n = z.getString(2).replaceAll("[/\\\\]", "_");
+                int p = n.lastIndexOf('.');
+                File f = frei(ordner, p > 0 ? n.substring(0, p) : n, p > 0 ? n.substring(p + 1) : video ? "mp4" : "jpg");
+                try (OutputStream o = new FileOutputStream(f)) {
+                    new Konto(k).immich().laden(id.substring(1), o);
+                }
+                fertig.add(androidx.core.content.FileProvider.getUriForFile(k, k.getPackageName() + ".teilen", f));
+                continue;
+            }
             File tmp = null;
             try {
                 Uri u;
