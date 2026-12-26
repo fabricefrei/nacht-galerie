@@ -8,10 +8,10 @@ const pid=x=>/^\d+$/.test(x)?+x:x;
 const S={quelle:'alle',pick:null,kop:null,tab:'foto',alb:null,wahl:null,q:'',typ:'alles'};
 let P=[],PM=new Map,ALB=[],RB=[],albNr=0,STAT={darf:true,alles:true},listeAlt='',gespeichert='',cAlle=null,bereit=false,IM={da:false},STAND={},abgl=0;
 /* Einstellungen: sp = Bilder je Zeile, aus = in «Fotos» ausgeblendete Ordner, teil = Ort und Kameradaten beim Teilen ('' fragt nach),
-   frd = Bilder von anderen aus geteilten Alben in «Fotos», ser = Serienbilder stapeln, hdr = HDR in voller Helligkeit,
+   frd = Bilder von anderen aus geteilten Alben in «Fotos», ial = Alben von Immich unter «Alben», ser = Serienbilder stapeln, hdr = HDR in voller Helligkeit,
    hell = feste Bildschirmhelligkeit bei HDR-Fotos, nit = so hell ist dann Weiss.
    Dazu gemerkt: in = welches Album in welchem liegt, stp = eigene Stapel, serN = aufgelöste Serien, dn = keine doppelten Bilder */
-let EIN={sp:4,aus:[],teil:'',frd:true,ser:true,hdr:true,hell:false,nit:203,nf:false,lg:false,in:{},stp:[],serN:[],dn:[],fil:[],such:[]};
+let EIN={sp:4,aus:[],teil:'',frd:true,ial:true,ser:true,hdr:true,hell:false,nit:203,nf:false,lg:false,in:{},stp:[],serN:[],dn:[],fil:[],such:[]};
 
 /* ---- Bewegung ---- */
 const RUHIG=matchMedia('(prefers-reduced-motion: reduce)'),WEICH='cubic-bezier(.2,.9,.25,1)';
@@ -300,12 +300,12 @@ function vidNeu(p,n,ersetzt){n.tags=[...p.tags];n._t=null;if(ersetzt){n.fav=p.fa
 function setF(p,f){p.f=f.b===100&&f.c===100&&f.s===100&&f.w===0?null:f;const s=p.f?`brightness(${f.b/100}) contrast(${f.c/100}) saturate(${f.s/100}) sepia(${f.w/100})`:'';[B.box.querySelector(`.s[data-j="${B.i}"]`).firstChild,B.box.querySelector('#streif').children[B.i].firstChild].forEach(e=>e.style.filter=s)}
 
 /* ---- Suche: Datum, Ordner, Dateiname und eigene Stichworte ---- */
-const SYN={jpeg:'jpg',jpg:'jpeg',heif:'heic',heic:'heif',fuji:'fujifilm',film:'video',filme:'video',videos:'video',bilder:'foto',fotos:'foto',lieblinge:'favorit',favoriten:'favorit',bildschirmfoto:'screenshot',kamera:'camera dcim',sommer:'juni juli august',winter:'dezember januar februar',frühling:'märz april mai',herbst:'september oktober november',weihnachten:'24._dezember 25._dezember',silvester:'31._dezember'};
+const SYN={jpeg:'jpg',jpg:'jpeg',heif:'heic',heic:'heif',fuji:'fujifilm',film:'video',filme:'video',videos:'video',bilder:'foto',fotos:'foto',lieblinge:'favorit',favoriten:'favorit',bildschirmfoto:'screenshot',geteilten:'geteilte',kamera:'camera dcim',sommer:'juni juli august',winter:'dezember januar februar',frühling:'märz april mai',herbst:'september oktober november',weihnachten:'24._dezember 25._dezember',silvester:'31._dezember'};
 let suchAuf=false,imS={q:'',ids:[]},imF='',imT;
-function imSuche(){clearTimeout(imT);const q=S.q.trim();if(!IM.da||q.length<3||imS.q===q)return;imT=setTimeout(async()=>{await koenHol();/* ohne Bildsuche auf dem Server gar nicht erst fragen */if(KOENZ&&!KOEN.bild)return;try{const i=await hol('immich/suche?q='+encodeURIComponent(q));if(S.q.trim()!==q||!suchAuf)return;imF='';imS={q,ids:i};erg()}catch(e){console.warn(e);if(S.q.trim()!==q||!suchAuf)return;const neu=imF!==e.message;imF=e.message;if(neu)erg()}},500)}
-const sText=p=>p._t||(p._t=[...p.tags,p.name,p.ord,p.kam,p.kam.replace(/[\s-]/g,''),p.kamR,p.obj,p.stadt,p.land,tagN(p.d),WT[p.d.getDay()],p.d.getDate()+'._'+MO[p.d.getMonth()],MO[p.d.getMonth()],p.d.getFullYear(),p.vid?'video':'foto',p.raw?'raw':'',p.ed?'bearbeitet':''].join(' ').toLowerCase());
+function imSuche(){clearTimeout(imT);const q=S.q.trim();/* Wer etwas geteilt hat, sieht man keinem Bild an */if(!IM.da||q.length<3||imS.q===q||/^(mit mir )?geteilt/i.test(q))return;imT=setTimeout(async()=>{await koenHol();/* ohne Bildsuche auf dem Server gar nicht erst fragen */if(KOENZ&&!KOEN.bild)return;try{const i=await hol('immich/suche?q='+encodeURIComponent(q));if(S.q.trim()!==q||!suchAuf)return;imF='';imS={q,ids:i};erg()}catch(e){console.warn(e);if(S.q.trim()!==q||!suchAuf)return;const neu=imF!==e.message;imF=e.message;if(neu)erg()}},500)}
+const sText=p=>p._t||(p._t=[...p.tags,p.name,p.ord,p.kam,p.kam.replace(/[\s-]/g,''),p.kamR,p.obj,p.stadt,p.land,tagN(p.d),WT[p.d.getDay()],p.d.getDate()+'._'+MO[p.d.getMonth()],MO[p.d.getMonth()],p.d.getFullYear(),p.vid?'video':'foto',p.raw?'raw':'',p.ed?'bearbeitet':'',p.frd?'mit mir geteilte von '+wemN(p):''].join(' ').toLowerCase());
 function finde(q,ohneF,typ=S.typ,fi=S.fi){const st=['am','im','in','an','auf','mit','der','die','das','den','und','vom','von','bei','ein','eine','zu','aus'],w=q.toLowerCase().split(/[\s,;]+/).filter(x=>x&&!st.includes(x)).map(x=>[x,...(SYN[x]||'').split(' ').filter(Boolean)]);
-const l=alle().filter(p=>typOk(p,typ)&&(ohneF||passt(p,undefined,fi)));if(!w.length)return q.trim()?[]:l;return l.filter(p=>{const t=sText(p);return w.every(v=>v.some(y=>y==='favorit'?p.fav:t.includes(y)))})}
+const l=suchM().filter(p=>typOk(p,typ)&&(ohneF||passt(p,undefined,fi)));if(!w.length)return q.trim()?[]:l;return l.filter(p=>{const t=sText(p);return w.every(v=>v.some(y=>y==='favorit'?p.fav:t.includes(y)))})}
 let sPos=0;function suche(wieder){suchAuf=true;/* Das Raster dahinter ruht. Seine Blöcke gelten nicht mehr, sobald die Suche ihre eigenen anlegt. */IO?.disconnect();WARTL.clear();LEERL.clear();$('#ebene').innerHTML=`<div class="deck view" role="dialog" aria-label="Suche"><div class="feld"><div class="sfeld">${knopf('suchzu','zur','Suche schliessen')}<input id="q" type="text" inputmode="search" enterkeyhint="search" value="${esc(S.q)}" aria-label="Suchen" placeholder="Fotos und Alben suchen" autocomplete="off"><button class="rund" id="sfil" data-a="filter"></button></div></div><div class="chips quer" id="typ" hidden></div><div id="erg"></div></div>`;let t;$('#q').oninput=e=>{S.q=e.target.value;clearTimeout(t);t=setTimeout(erg,120)};const d=$('.deck');d.onscroll=()=>{sPos=d.scrollTop};const y=sPos;erg();if(wieder){d.scrollTop=y;if(d.querySelector('.faul'))beob(d)}else{sPos=0;anim(d,[{opacity:0,transform:'translateY(22px)'},{opacity:1,transform:'none'}],300)}}
 /* Ohne Eingabe bleibt die Seite leer bis auf das zuletzt Gesuchte. Alles andere liegt hinter dem Filterknopf, die Knöpfe zum Ergebnis kommen mit ihm. */
 const suchMerk=t=>{t=t.trim();if(t.length<2)return;EIN.such=[t,...(EIN.such||[]).filter(x=>x!==t)].slice(0,4);speichern()};
@@ -324,7 +324,7 @@ sto=setInterval(()=>{const n=performance.now(),d=Math.min(120,n-alt);alt=n;if(SP
 const SP={fest:false,halt:false,p:null};
 function stPause(){const s=$('#st');if(!s)return;s.classList.toggle('pause',SP.fest||SP.halt);s.classList.toggle('halt',SP.halt);const k=s.querySelector('[data-a=stpa]');k.innerHTML=ic(SP.fest?'play':'pause',22);k.setAttribute('aria-label',SP.fest?'Weiter abspielen':'Pause')}
 /* Vom Rückblick zum selben Foto in der Galerie. Schliessen führt an seine Stelle zwischen den anderen Fotos. */
-function stFoto(){const p=SP.p&&PM.get(SP.p.id);if(!p)return;clearInterval(sto);$('#ebene').innerHTML='';S.tab='foto';S.alb=null;S.quelle='alle';zeig();const l=alle();betr(l,l.indexOf(p));anim(B.box,[{opacity:.4},{opacity:1}],240,'ease-out')}
+function stFoto(){const p=SP.p&&PM.get(SP.p.id);if(!p)return;clearInterval(sto);$('#ebene').innerHTML='';S.tab='foto';S.alb=null;S.quelle='alle';zeig();let l=alle();if(!l.includes(p))l=suchM();betr(l,l.indexOf(p));anim(B.box,[{opacity:.4},{opacity:1}],240,'ease-out')}
 function storyZu(){clearInterval(sto);geist($('#st'),[{opacity:1,transform:'none'},{opacity:0,transform:'scale(.92)'}],220);$('#ebene').innerHTML=''}
 
 /* ---- Knöpfe ---- */

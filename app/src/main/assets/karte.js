@@ -15,7 +15,7 @@ function nachMeta(nurStand){if(KA.an)karFrisch(nurStand);if(!nurStand&&suchAuf&&
 /* ---- Filter für Suche und Karte ---- */
 S.fi={};
 const ENDE=p=>{const e=(/\.([a-z0-9]{2,5})$/i.exec(p.name)||[])[1]?.toLowerCase()||'';return e==='jpeg'?'jpg':e==='heif'?'heic':e};
-const FELDER=[['jahr','Zeit',p=>[String(p.d.getFullYear())]],['stadt','Ort',p=>[p.stadt]],['kam','Kamera',p=>[p.kam]],['obj','Objektiv',p=>[p.obj]],['lage','Speicherort',p=>[ORT[ortA(p)][1]],()=>IM.da],['end','Dateiendung',p=>[ENDE(p)]],['mehr','Ausserdem',p=>[hatOrt(p)?'Mit Aufnahmeort':'Ohne Aufnahmeort',p.fav?'Favorit':'',p.ed?'Bearbeitet':'',p.tags.length?'Mit Stichwort':'']]];
+const FELDER=[['jahr','Zeit',p=>[String(p.d.getFullYear())]],['stadt','Ort',p=>[p.stadt]],['kam','Kamera',p=>[p.kam]],['obj','Objektiv',p=>[p.obj]],['lage','Speicherort',p=>[ORT[ortA(p)][1]],()=>IM.da],['end','Dateiendung',p=>[ENDE(p)]],['mehr','Ausserdem',p=>[hatOrt(p)?'Mit Aufnahmeort':'Ohne Aufnahmeort',p.fav?'Favorit':'',p.ed?'Bearbeitet':'',p.tags.length?'Mit Stichwort':'',p.frd?'Mit mir geteilt':'']]];
 const filN=()=>FELDER.reduce((n,f)=>n+(S.fi[f[0]]?.length||0),0)+(S.fi.von?1:0)+(S.fi.bis?1:0);
 const tagZ=(s,ende)=>{const[a,b,c]=s.split('-').map(Number);return+new Date(a,b-1,c+(ende?1:0))};
 function passt(p,ohne,f=S.fi){if(f.von&&p.d<tagZ(f.von))return false;if(f.bis&&p.d>=tagZ(f.bis,true))return false;for(const[k,,w]of FELDER)if(k!==ohne&&f[k]?.length&&!w(p).some(x=>f[k].includes(x)))return false;return true}
