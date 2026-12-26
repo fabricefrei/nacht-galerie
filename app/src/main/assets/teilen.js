@@ -6,7 +6,8 @@ blatt(`<h2>Ort und Kameradaten mitschicken?</h2><p class="in">${o.length?ein?`In
 const m=$('#tm');m.onclick=()=>{const an=m.getAttribute('aria-checked')!=='true';m.setAttribute('aria-checked',an);m.lastChild.classList.toggle('an',an)};
 for(const[id,w,f]of[['#to','ohne',teilOhne],['#tu','orig',teilOrig]])$(id).onclick=e=>{e.stopPropagation();if(m.getAttribute('aria-checked')==='true'){EIN.teil=w;speichern()}zuBl();f(l)}}
 const teilHin=l=>{if(l.some(p=>p.vid&&(p.f||p.von||p.bis)))toast('Schnitt und Farben sind noch nicht gesichert. Geteilt wird das Original.')};
-async function teilOrig(l){teilHin(l);try{tu('teilen',await holen(l))}catch(e){toast(e.message)}}
+/* Was nur auf Immich liegt, geht über den Zwischenspeicher und bleibt nicht auf dem Handy */
+function teilOrig(l){if(l.some(p=>p.srv)){teilOhne(l,true);return}teilHin(l);tu('teilen',l)}
 /* Die App legt bereinigte Kopien an und gibt nur diese weiter. Die Originale bleiben, wie sie sind. */
-async function teilOhne(l){if(VL){toast('Es wird gerade ein Video gesichert');return}VL=true;const L=ladeAuf('Wird zum Teilen vorbereitet');L.a.signal.addEventListener('abort',()=>vidTu('abbruch',{}).catch(()=>{}));$('#lb').classList.add('lauf');$('#lt').textContent='Ort und Kameradaten werden entfernt …';
-try{await vidAb('teilen',{l:l.map(p=>[String(p.id),p.vid?1:0,p.name])});if(LA===L)ladeZu();teilHin(l)}catch(e){if(LA===L)ladeZu();if(e.message!=='abgebrochen')toast(e.message)}finally{VL=false}}
+async function teilOhne(l,orig){if(VL){toast('Es wird gerade ein Video gesichert');return}VL=true;const L=ladeAuf('Wird zum Teilen vorbereitet');L.a.signal.addEventListener('abort',()=>vidTu('abbruch',{}).catch(()=>{}));$('#lb').classList.add('lauf');$('#lt').textContent=orig?'Lädt von Immich …':'Ort und Kameradaten werden entfernt …';
+try{await vidAb('teilen',{l:l.map(p=>[String(p.id),p.vid?1:0,p.name]),orig:!!orig});if(LA===L)ladeZu();teilHin(l)}catch(e){if(LA===L)ladeZu();if(e.message!=='abgebrochen')toast(e.message)}finally{VL=false}}

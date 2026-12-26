@@ -1,8 +1,11 @@
 /* ---- Geteilte Alben: Bilder der anderen in «Fotos», ihre Herzen in dieser App und Kommentare ---- */
 const geteilt=a=>a.leute.length>0||!mein(a);
-const vonWem=p=>{for(const a of IA){if(a.besitzer===p.bes)return vorN(a.bn);const q=a.leute.find(x=>x.id===p.bes);if(q)return vorN(q.n)}return'jemand anderem'};
-/* Bilder, die anderen gehören und in einem gemeinsamen Album liegen. Was ich selbst schon habe, steht nicht nochmals da. */
-function fremdL(){if(!EIN.frd||S.pick||!IM.da)return[];const s=new Set,da=new Set(P.flatMap(p=>p.weg?[]:[p.imS,p.srv?p.summe:0]));for(const a of IA)if(geteilt(a)&&INH.has(a.id))for(const z of INH.get(a.id).l){const p=albP(z);if(p.frd&&!p.weg&&!(z[13]&&da.has(z[13])))s.add(p)}return[...s]}
+const wemN=p=>{for(const a of IA){if(a.besitzer===p.bes)return a.bn;const q=a.leute.find(x=>x.id===p.bes);if(q)return q.n}return''},vonWem=p=>{const n=wemN(p);return n?vorN(n):'jemand anderem'};
+/* Bilder, die anderen gehören und in einem gemeinsamen Album liegen. Was ich selbst schon habe, steht nicht nochmals da.
+   auch: selbst wenn sie in «Fotos» ausgeblendet sind */
+function fremdL(auch){if(!EIN.frd&&!auch||S.pick||!IM.da)return[];const s=new Set,da=new Set(P.flatMap(p=>p.weg?[]:[p.imS,p.srv?p.summe:0]));for(const a of IA)if(geteilt(a)&&INH.has(a.id))for(const z of INH.get(a.id).l){const p=albP(z);if(p.frd&&!p.weg&&!(z[13]&&da.has(z[13])))s.add(p)}return[...s]}
+/* Worin die Suche sucht: wie bei ausgeblendeten Ordnern auch in mit mir geteilten Fotos, die nicht in «Fotos» stehen */
+let SUM=[];const suchM=()=>{const a=alle();if(EIN.frd||S.pick)return a;if(SUM[0]!==a)SUM=[a,[...a,...fremdL(true).filter(p=>S.quelle==='alle'||ortA(p)===S.quelle)].sort(nachZeit)];return SUM[1]};
 const favL_=()=>[...new Set([...alle(),...[...ALBX.values()].filter(p=>p.frd)])].filter(p=>p.fav&&!p.weg).sort(nachZeit);
 /* Zuerst zeigt die App, was sie von den Alben noch weiss. frisch: danach geänderte Alben neu holen */
 const FNEU=new Map;async function fremdHol(frisch_){let neu=false;const n=ALBX.size;for(const a of IA.filter(geteilt)){if(!INH.has(a.id)){const t=await txt('immich/album?id='+a.id).catch(()=>'');if(t&&!INH.has(a.id)){INH.set(a.id,{t,l:JSON.parse(t)});neu=true}}

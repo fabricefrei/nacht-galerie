@@ -1,4 +1,4 @@
-/* ---- Was Immich in Bildern erkennt, Einzelbild aus einem Video, Diashow und HDR ---- */
+/* ---- Was Immich in Bildern erkennt, Einzelbild aus einem Video und Diashow ---- */
 /* KOEN: was der Server kann. Ist etwas dort ausgeschaltet, bietet die App es nicht an. */
 let KOEN={},KOENZ='';
 async function koenHol(){if(!IM.da){KOEN={};KOENZ='';return}if(KOENZ===IM.adresse)return;try{KOEN=await hol('immich/koennen');KOENZ=IM.adresse}catch(e){console.warn(e)}}
@@ -9,8 +9,10 @@ const neuL=()=>{const s=Date.now()/1000-30*86400;return alle().filter(p=>p.neu>s
 
 /* ---- Liste von Treffern als eigene Seite. Zurück führt genau dorthin, wo sie herkam. ---- */
 let LI=null;
-function zeigListe(t,l,hin){const v=suchAuf?$('.deck'):$('#haupt .view');LI={t,l,hin,ret:{tab:S.tab,alb:S.alb,li:LI&&S.alb==='liste'?LI:null,y:v?.scrollTop||0,such:suchAuf,b:B?{v:B.v,p:B.l[B.i]}:null}};if(KA.an&&!KA.tab)karZu();B=null;zoomLeer();$('#ebene').innerHTML='';suchAuf=false;S.wahl=null;S.tab='album';S.alb='liste';RICHT=1;zeig()}
-const liV=()=>{liste=LI.l.filter(p=>!p.weg);return`<header class="kopf">${knopf('albzu','zur','Zurück')}<h1 class="kl2">${esc(LI.t)}</h1><div>${kopfK(true)}</div></header>${LI.hin?`<p class="hin">${esc(LI.hin)}</p>`:''}${liste.length?gitter(liste,sp()):'<p class="leer">Nichts gefunden.</p>'}`};
+function zeigListe(t,l,hin){const v=suchAuf?$('.deck'):$('#haupt .view');LI={t,l,hin,ret:{tab:S.tab,alb:S.alb,li:LI&&S.alb==='liste'?LI:null,y:v?.scrollTop||0,such:suchAuf,b:B?{v:B.v,p:B.l[B.i]}:null}};if(KA.an&&!KA.tab)karZu();B=null;hdEnde();zoomLeer();$('#ebene').innerHTML='';suchAuf=false;S.wahl=null;S.tab='album';S.alb='liste';RICHT=1;zeig()}
+/* Treffer der Suche auswählen: Sie kommen als Seite, das gedrückte Bild bleibt unter dem Finger. Nach dem Auswählen geht es zurück zur Suche. */
+function suchWahl(z){const id=pid(z.dataset.p),y=z.getBoundingClientRect().top,q=S.q.trim();document.activeElement?.blur();zeigListe(q?'«'+q+'»':'Treffer',liste);LI.wahl=true;LI.vor=new Set(suchV);S.wahl=new Set([id]);zeig(true);const v=$('#haupt .view');ankerZu(v,{id,dy:y-v.getBoundingClientRect().top});beob(v)}
+const liV=()=>{liste=LI.l.filter(p=>!p.weg);return`<header class="kopf">${knopf('albzu','zur','Zurück')}<h1 class="kl2">${esc(LI.t)}</h1><div>${kopfK(true)}</div></header>${LI.hin?`<p class="hin">${esc(LI.hin)}</p>`:''}${!liste.length?'<p class="leer">Nichts gefunden.</p>':LI.vor?trefV(alleL(),liste.filter(p=>LI.vor.has(p))):gitter(liste,sp())}`};
 function liZu(){const r=LI.ret;LI=r.li;S.wahl=null;S.tab=r.tab;S.alb=r.alb;RICHT=-1;zeig();const v=$('#haupt .view');if(r.such)suche(true);else{v.scrollTop=r.y;beob(v)}if(r.b){const l=r.b.v.filter(p=>!p.weg),i=l.indexOf(r.b.p);if(l.length)betr(l,Math.max(0,i))}}
 
 /* ---- Knöpfe in den Details ---- */
@@ -46,11 +48,3 @@ function diaZu(){vidStill($('#dia'));clearTimeout(DIA.w);clearTimeout(DIA.kt);tu
 Object.assign(A,{diaan(){if($('#blatt .sheet'))zuBl();diaAuf(liste)},diazu:diaZu,diat(){if($('#dia').classList.contains('ruhe'))diaRuhe();else if(!DIA.halt)$('#dia').classList.add('ruhe')},diav(){diaGeh(1);diaRuhe()},diaz(){diaGeh(-1);diaRuhe()},
 diap(){DIA.halt=!DIA.halt;const v=$('#dia .ds:not(.alt) video');if(v)DIA.halt?v.pause():v.play().catch(()=>{});diaKn();diaZeit();diaRuhe()},diadt(e){DIA.dt=+e.dataset.k;diaKn();diaZeit();diaRuhe()},
 diamix(){const D=DIA,p=D.l[D.i];D.mix=!D.mix;D.l=[...D.v];if(D.mix){for(let i=D.l.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[D.l[i],D.l[j]]=[D.l[j],D.l[i]]}}D.i=D.l.indexOf(p);diaKn();diaRuhe()}});
-
-/* ---- HDR in voller Helligkeit ----
-   Die Webansicht zeigt HDR-Fotos nur in normaler Helligkeit. Steht ein Foto still, legt die App es darum selbst hinter die
-   durchsichtig gemachte Seite. Bei der ersten Bewegung ist wieder das normale Bild da. */
-let hdrT,hdrAn=false,hdrNr=0;
-function hdrAus(){clearTimeout(hdrT);hdrNr++;if(!hdrAn)return;hdrAn=false;$('#app').classList.remove('hdr');document.documentElement.classList.remove('hdr');hol('hdr',{method:'POST'}).catch(()=>{})}
-function hdrBald(){clearTimeout(hdrT);if(!STAT.hdr||!EIN.hdr)return;hdrT=setTimeout(async()=>{const p=B&&B.l[B.i],nr=++hdrNr,still=()=>nr===hdrNr&&B&&B.l[B.i]===p&&!Z&&!ED&&!$('#blatt .sheet');if(hdrAn||!p||p.vid||p.raw||p.hdrN||!/jpe?g|hei[cf]|avif/.test(p.mime)||!still())return;
-try{const x=await hol('hdr/'+p.id+p.q,{method:'POST'});if(!x.ok){p.hdrN=true;return}if(!still()){if(!hdrAn)hol('hdr',{method:'POST'}).catch(()=>{});return}hdrAn=true;$('#app').classList.add('hdr');document.documentElement.classList.add('hdr')}catch(e){p.hdrN=true;console.warn(e)}},450)}

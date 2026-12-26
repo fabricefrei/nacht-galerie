@@ -47,9 +47,11 @@ public class MainActivity extends Activity implements Medien.Fenster {
     private volatile CompletableFuture<Uri> dateiOffen;
     private MiniServer server;
     private WebView web;
-    private android.widget.ImageView hell;
+    private HdrSteuerung hdr;
     private String raender = "";
     private boolean gefragt;
+    private int dichte;
+    private Rect fenster;
     private final List<Uri> fremde = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     private final ContentObserver beobachter = new ContentObserver(haupt) {
@@ -65,14 +67,20 @@ public class MainActivity extends Activity implements Medien.Fenster {
         super.onCreate(zustand);
         getWindow().setDecorFitsSystemWindows(false);
         try {
-            server = new MiniServer(new Medien(this, this));
+            Medien medien = new Medien(this, this);
+            server = new MiniServer(medien);
+            hdr = new HdrSteuerung(this, medien, this::js);
         } catch (IOException e) {
             Toast.makeText(this, "Die Galerie konnte nicht starten: " + e.getMessage(), Toast.LENGTH_LONG).show();
             finish();
             return;
         }
         web = new WebView(this);
-        web.setBackgroundColor(Color.BLACK);
+        dichte = getResources().getConfiguration().densityDpi;
+        fenster = getWindowManager().getCurrentWindowMetrics().getBounds();
+        // Durchsichtig, damit an der Stelle eines HDR-Fotos die Fläche darunter zu sehen ist
+        web.setBackgroundColor(Color.TRANSPARENT);
+        web.addJavascriptInterface(hdr, "Hdr");
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.setVerticalScrollBarEnabled(false);
         WebSettings s = web.getSettings();
@@ -103,11 +111,7 @@ public class MainActivity extends Activity implements Medien.Fenster {
         });
         FrameLayout rahmen = new FrameLayout(this);
         rahmen.setBackgroundColor(Color.BLACK);
-        // Fotos mit HDR liegen hinter der durchsichtigen Seite, die Knöpfe bleiben darüber
-        hell = new android.widget.ImageView(this);
-        hell.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
-        hell.setVisibility(View.GONE);
-        rahmen.addView(hell, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        rahmen.addView(hdr.flaeche, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         rahmen.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         rahmen.setOnApplyWindowInsetsListener((v, i) -> {
             Insets r = i.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
@@ -135,7 +139,15 @@ public class MainActivity extends Activity implements Medien.Fenster {
     @Override
     public void onConfigurationChanged(Configuration c) {
         super.onConfigurationChanged(c);
-        if (web != null) web.getSettings().setTextZoom(schrift(c));
+        if (web == null) return;
+        web.getSettings().setTextZoom(schrift(c));
+        // Andere Anzeigegrösse bei gleichem Fenster: Die WebView rechnet mit der alten Breite weiter und schneidet rechts ab.
+        // Ändert sich auch das Fenster, etwa beim Aufklappen, passt sie sich selbst an.
+        Rect jetzt = getWindowManager().getCurrentWindowMetrics().getBounds();
+        boolean neu = c.densityDpi != dichte && jetzt.equals(fenster);
+        dichte = c.densityDpi;
+        fenster = jetzt;
+        if (neu) recreate();
     }
 
     /** Was eine andere App von der Galerie will: ein Bild zeigen, bearbeiten oder auswählen lassen. */
@@ -206,39 +218,6 @@ public class MainActivity extends Activity implements Medien.Fenster {
     public void onRequestPermissionsResult(int nr, String[] rechte, int[] ergebnis) {
         super.onRequestPermissionsResult(nr, rechte, ergebnis);
         haupt.post(melden);
-    }
-
-    /** Zeigt ein Foto in voller Helligkeit, wenn Handy und Datei das hergeben. null nimmt es wieder weg. */
-    @Override
-    public boolean hell(android.graphics.ImageDecoder.Source quelle) throws IOException {
-        if (Build.VERSION.SDK_INT < 34) return false;
-        if (quelle == null) {
-            runOnUiThread(() -> {
-                web.setBackgroundColor(Color.BLACK);
-                hell.setVisibility(View.GONE);
-                hell.setImageDrawable(null);
-                getWindow().setColorMode(android.content.pm.ActivityInfo.COLOR_MODE_DEFAULT);
-            });
-            return true;
-        }
-        android.graphics.Bitmap b = android.graphics.ImageDecoder.decodeBitmap(quelle, (d, info, q) -> {
-            float m = Math.min(1f, 3000f / Math.max(info.getSize().getWidth(), info.getSize().getHeight()));
-            if (m < 1f) d.setTargetSize(Math.max(1, Math.round(info.getSize().getWidth() * m)), Math.max(1, Math.round(info.getSize().getHeight() * m)));
-        });
-        if (!b.hasGainmap()) return false;
-        CompletableFuture<Boolean> f = new CompletableFuture<>();
-        runOnUiThread(() -> {
-            getWindow().setColorMode(android.content.pm.ActivityInfo.COLOR_MODE_HDR);
-            hell.setImageBitmap(b);
-            hell.setVisibility(View.VISIBLE);
-            web.setBackgroundColor(Color.TRANSPARENT);
-            hell.post(() -> f.complete(true));
-        });
-        try {
-            return f.get(2, java.util.concurrent.TimeUnit.SECONDS);
-        } catch (Exception e) {
-            return false;
-        }
     }
 
     @Override
@@ -456,6 +435,7 @@ public class MainActivity extends Activity implements Medien.Fenster {
         CompletableFuture<Uri> d = dateiOffen;
         if (d != null) d.complete(null);
         if (server != null) server.stopp();
+        if (hdr != null) hdr.ende();
         if (web != null) web.destroy();
         super.onDestroy();
     }
