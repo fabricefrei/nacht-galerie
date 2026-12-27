@@ -26,10 +26,37 @@ void main(){vec3 o=texture2D(t,v).rgb,c=o;float a=texture2D(m,v).a;a=a*a*(3.-2.*
 c=clamp(pow(pow(c,vec3(2.2))*pow(2.,ex*1.8),vec3(1./2.2)),0.,1.);float l=dot(c,L),ms=1.-smoothstep(.05,.6,l),mh=smoothstep(.4,.95,l);
 vec3 up=1.-pow(1.-c,vec3(1.+abs(sh)*1.1)),dn=pow(c,vec3(1.+abs(sh)*.9));c=mix(c,sh>0.?up:dn,ms);up=1.-pow(1.-c,vec3(1.+abs(hi)*.9));dn=pow(c,vec3(1.+abs(hi)*1.3));c=mix(c,hi>0.?up:dn,mh);
 c=(c-.5)*(1.+ct*(ct>0.?.85:.6))+.5;c*=vec3(1.+wa*.2+ti*.06,1.-ti*.13+wa*.02,1.-wa*.22+ti*.06);c=mix(vec3(dot(c,L)),c,1.+sa);gl_FragColor=vec4(mix(o,clamp(c,0.,1.),a),1.);}`;
+/* Programm einmal übersetzen und merken. GVF: in eine Textur zeichnen, die oberste Zeile bleibt vorne */
+const GVF=GVS.replace('.5-p.y*.5','p.y*.5+.5');
+function glProg(G,name,fs,vs=GVS){const{g}=G;let P=(G.zus||={})[name];if(P)return P;const sh=(t,s)=>{const o=g.createShader(t);g.shaderSource(o,s);g.compileShader(o);if(!g.getShaderParameter(o,g.COMPILE_STATUS))console.error(g.getShaderInfoLog(o));return o},p=g.createProgram();g.attachShader(p,sh(g.VERTEX_SHADER,vs));g.attachShader(p,sh(g.FRAGMENT_SHADER,fs));g.bindAttribLocation(p,G.ort,'p');g.linkProgram(p);const u={};return G.zus[name]={p,U:n=>u[n]??(u[n]=g.getUniformLocation(p,n))}}
 /* o.da: die Bilder liegen schon auf der Grafikkarte, o.direkt: Ergebnis ohne Zwischenkopie */
-function schritt(name,fs,bilder,f,o={}){const G=glInit();if(!G)return bilder[0];const{g,c}=G,q=bilder[0];let P=(G.zus||={})[name];
-if(!P){const sh=(t,s)=>{const o=g.createShader(t);g.shaderSource(o,s);g.compileShader(o);if(!g.getShaderParameter(o,g.COMPILE_STATUS))console.error(g.getShaderInfoLog(o));return o},p=g.createProgram();g.attachShader(p,sh(g.VERTEX_SHADER,GVS));g.attachShader(p,sh(g.FRAGMENT_SHADER,fs));g.bindAttribLocation(p,G.ort,'p');g.linkProgram(p);const u={};P=G.zus[name]={p,U:n=>u[n]??(u[n]=g.getUniformLocation(p,n))}}
+function schritt(name,fs,bilder,f,o={}){const G=glInit();if(!G)return bilder[0];const{g,c}=G,q=bilder[0];const P=glProg(G,name,fs);
 glGross(c,q);g.viewport(0,0,c.width,c.height);g.useProgram(P.p);G.sk=null;if(!o.da)bilder.forEach((b,n)=>{g.activeTexture(g.TEXTURE3+n);g.texImage2D(g.TEXTURE_2D,0,n?g.RGBA:g.RGB,n?g.RGBA:g.RGB,g.UNSIGNED_BYTE,b)});g.uniform1i(P.U('t'),3);if(bilder[1])g.uniform1i(P.U('m'),4);f(g,P.U);g.drawArrays(g.TRIANGLES,0,3);g.useProgram(G.p);if(o.direkt)return c;const k=cv(q.width,q.height);k.getContext('2d').drawImage(c,0,0);return k}
+
+/* ---- Beim Ziehen ----
+   Nach dem Sichern sind 2D-Flächen auf manchen Geräten sehr langsam. Darum liegt das Bild beim Ziehen einmal als Textur bereit, Lage und
+   Perspektive rechnet die Grafikkarte, und ihre Fläche liegt über der gewöhnlichen (E.zg). In Ruhe und beim Sichern gilt der bisherige Weg.
+   Texturen: 5 das Bild, 0 das Bild in seiner Lage, 1 die Umgebung für Klarheit und Lichter. */
+const FSL=`precision highp float;varying vec2 v;uniform sampler2D t;uniform vec2 o,X,Y,ab,st;uniform float z;void main(){vec3 c=vec3(0.);for(int i=0;i<4;i++)for(int j=0;j<4;j++){vec2 n=vec2(float(i),float(j));if(n.x>=z||n.y>=z)continue;vec2 p=v+(n-(z-1.)*.5)*st,d=(o+X*p.x+Y*p.y)*2.-1.;c+=texture2D(t,d*(1.-abs(ab.x)-abs(ab.y))/(1.+dot(ab,d))*.5+.5).rgb;}gl_FragColor=vec4(c/z/z,1.);}`;
+const FSU=`precision highp float;varying vec2 v;uniform sampler2D t;uniform vec2 st;void main(){vec3 c=vec3(0.);for(int i=0;i<8;i++)for(int j=0;j<8;j++)c+=texture2D(t,v+(vec2(float(i),float(j))-3.5)*st).rgb;gl_FragColor=vec4(c/64.,1.);}`;
+/* Gezeichnetes und Bereiche rechnen weiter auf 2D-Flächen, sonst müssten Masken und Striche jedes Mal neu hoch */
+const zugOk=E=>!!(E.rad?.zieht()||E.zoomt||E.dreht||KUV&&E.t==='ku')&&!E.vgl&&!E.busy&&['zu','an','fi','fa','ku','wz'].includes(E.t)&&!E.e.m.length&&!(E.e.be||[]).some(b=>hatW(b.a));
+const zugAus=E=>{E.zg?.remove();E.zg=null};
+/* Zeichnet das Bild auf die Fläche der Grafikkarte. false: Es geht nur auf dem bisherigen Weg */
+function zugMal(E,z,W,H,c,zu,zo,dp){if(!zugOk(E))return false;const G=glInit();if(!G)return false;const{g}=G,{e}=E;
+if(e.re?.length||saumAn(e.su))bildF(E);const i=e.re?.length?grund(E,basK(E)):saum(E,basK(E));
+const J=e.re?.length?E.b1.J:0;if(G.q?.i!==i||G.q.J!==J){const m=Math.min(1,3000/Math.max(i.width,i.height));let b=i;/* Ein Foto immer über eine Fläche, damit es liegt und aussieht wie sonst */if(!i.bytes&&(m<1||!i.getContext)){b=document.createElement('canvas');b.width=Math.round(i.width*m);b.height=Math.round(i.height*m);const x=b.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(i,0,0,b.width,b.height)}
+G.q={i,J,w:b.width,h:b.height};G.zk=null;g.activeTexture(g.TEXTURE5);if(i.bytes)g.texImage2D(g.TEXTURE_2D,0,g.RGBA,i.width,i.height,0,g.RGBA,g.UNSIGNED_BYTE,new Uint8Array(i.bytes.buffer,i.bytes.byteOffset,i.bytes.length));else g.texImage2D(g.TEXTURE_2D,0,g.RGB,g.RGB,g.UNSIGNED_BYTE,b);if(b!==i)leerC(b)}
+const k=JSON.stringify([W,H,c,e.r,e.sp,e.w,e.px,e.py,zo]);if(G.zk!==k){const f=G.f||=g.createFramebuffer(),nw=i.naturalWidth,nh=i.naturalHeight,[a,b]=pAB(e);
+const auf=(n,w,h)=>{g.activeTexture(g.TEXTURE0+n);if(!G.zk||G.zm[n]!==w+'x'+h){g.texImage2D(g.TEXTURE_2D,0,g.RGBA,w,h,0,g.RGBA,g.UNSIGNED_BYTE,null);(G.zm||={})[n]=w+'x'+h}g.bindFramebuffer(g.FRAMEBUFFER,f);g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,g.getParameter(g.TEXTURE_BINDING_2D),0);g.viewport(0,0,w,h)};
+/* Auch mit weniger Pixeln so liegen wie nachher in voller Schärfe, samt dem Runden der Masse */const Wv=Math.max(1,Math.round(E.bw*dp)),Hv=Math.max(1,Math.round(E.bh*dp)),lage=c=>{const M=mat(e,i,Wv,c).inverse(),X=[M.a*Wv/nw,M.b*Wv/nh],Y=[M.c*Hv/nw,M.d*Hv/nh],k=Math.max(1,Math.hypot(X[0]*G.q.w,X[1]*G.q.h)/W),n=Math.min(4,Math.ceil(k));/* k-fach verkleinert: n × n Punkte zusammenfassen, sonst flimmert es */
+auf(0,W,H);const P=glProg(G,'l',FSL,GVF),U=P.U;g.useProgram(P.p);g.uniform1i(U('t'),5);g.uniform2f(U('o'),M.e/nw,M.f/nh);g.uniform2f(U('X'),...X);g.uniform2f(U('Y'),...Y);g.uniform2f(U('ab'),a,b);g.uniform1f(U('z'),n);g.uniform2f(U('st'),(1-1/k)/n/W,(1-1/k)/n/H);g.drawArrays(g.TRIANGLES,0,3)};
+if(!G.zk)G.zm={};const teil=!zu&&zo;if(teil)lage(e.c);else lage(c);
+let w=W,h=H;if(teil){w=64;h=Math.max(1,Math.round(64*H/W))}else{const m=64/Math.max(W,H);while(w*.5>W*m&&w>2&&h>2){w=Math.max(1,Math.round(w/2));h=Math.max(1,Math.round(h/2))}}
+auf(1,w,h);const P=glProg(G,'u',FSU,GVF);g.useProgram(P.p);g.uniform1i(P.U('t'),0);g.uniform2f(P.U('st'),1/8/w,1/8/h);g.drawArrays(g.TRIANGLES,0,3);if(teil)lage(c);
+g.bindFramebuffer(g.FRAMEBUFFER,null);g.useProgram(G.p);G.zv=teil?[zo.x,zo.y,zo.w,zo.h]:[0,0,1,1];G.zk=k}
+farbe({width:W,height:H},rest(e,E.i),false,null,G.c);if(g.isContextLost())return false;
+if(E.zg!==G.c){zugAus(E);z.after(E.zg=G.c)}G.c.style.cssText=z.style.cssText+';pointer-events:none';z.style.visibility='hidden';return true}
 
 /* ---- Retusche ----
    Die Stelle wird mit einem Stück von nebenan gefüllt. Der Unterschied am Rand wird weich nach innen verteilt, damit Helligkeit
@@ -69,14 +96,21 @@ float kt=smoothstep(.3,.65,(a-b)/(a+b+.01)),q=max(c.r,max(c.g,c.b))+1e-4,m=smoot
 /* zv: Lage des Stücks c im ganzen Bild, ra: so weit reicht ein Saum, in Punkten von c */
 const saumS=(c,s,zv,ra)=>schritt('s',FSS,[c],(g,U)=>{const v=k=>(s[k]||0)/100,k=s.ca&&s.k||[0,0];g.uniform4f(U('zv'),...zv);g.uniform2f(U('px'),1/c.width,1/c.height);g.uniform2f(U('ca'),k[0]+v('cr')*.0025,k[1]+v('cb')*.0025);g.uniform1f(U('vi'),v('vi'));g.uniform1f(U('gn'),v('gn'));g.uniform1f(U('ra'),Math.max(1.5,ra))});
 /* Kleine Fassung mit linearen Werten, wie sie saeume() und saumOrt() vom Sensor kennen */
-function saumK(i){const c=kleinC(i,1600),w=c.width,h=c.height,p=c.getContext('2d').getImageData(0,0,w,h).data,d=new Uint16Array(w*h*3),T=Uint16Array.from({length:256},(_,v)=>(v/255)**2.2*21000+256);leerC(c);for(let n=0,m=0;n<p.length;n+=4){d[m++]=T[p[n]];d[m++]=T[p[n+1]];d[m++]=T[p[n+2]]}return{w,h,d}}
-function saum(E,K){const{e,i}=E;if(!saumAn(e.su))return i;const t=K+JSON.stringify(e.su);if(E.b0?.i===i&&E.b0.t===t)return E.b0.c;const nw=i.naturalWidth,nh=i.naturalHeight,m=Math.min(1,K/Math.max(nw,nh),i.width/nw),q=cv(nw*m,nh*m);q.getContext('2d').drawImage(i,0,0,q.width,q.height);const c=saumS(q,e.su,[0,0,1,1],9*q.width/nw);if(!TMP)leerC(q);c.naturalWidth=nw;c.naturalHeight=nh;E.b0={i,t,c};E.b1=E.b2=null;return c}
+function saumP(i){const c=kleinC(i,1600),w=c.width,h=c.height,p=c.getContext('2d').getImageData(0,0,w,h).data;leerC(c);return{w,h,p}}
+function saumL({w,h,p}){const d=new Uint16Array(w*h*3),T=Uint16Array.from({length:256},(_,v)=>(v/255)**2.2*21000+256);for(let n=0,m=0;n<p.length;n+=4){d[m++]=T[p[n]];d[m++]=T[p[n+1]];d[m++]=T[p[n+2]]}return{w,h,d}}
+const saumK=i=>saumL(saumP(i));
+/* Misst einmal je Bild, neben der Oberfläche her: s Verschiebung von Rot und Blau, o Startplatz der Lupe */
+function saumMess(E){if(E.sm?.i===E.i)return E.sm.w;const i=E.i,w=(async()=>{await warte(60);if(ED!==E)throw Error('zu');bildF(E);if(E.sm)E.sm.i=E.i;const P=saumP(E.i),u=URL.createObjectURL(new Blob([`${saumL};${saeume};${saumOrt};onmessage=e=>{const R={small:saumL(e.data),wb:[1,1,1]};postMessage({s:saeume(R),o:saumOrt(R)})}`],{type:'text/javascript'})),W=new Worker(u);
+try{const r=await new Promise((j,n)=>{W.onmessage=e=>j(e.data);W.onerror=e=>n(Error(e.message));W.postMessage(P,[P.p.buffer])});E.lp||=r.o;return r}finally{W.terminate();URL.revokeObjectURL(u)}})();E.sm={i,w};w.catch(()=>{if(E.sm?.w===w)E.sm=null});return w}
+/* So lang ist das Bild, mit dem die Anzeige rechnet. Farbsäume kosten je Pixel viel, dort reicht ohne Vergrösserung, was der Bildschirm zeigt */
+const basK=E=>E.t==='zu'||saumAn(E.e.su)&&(!E.zo&&Math.min(E.e.c.w,E.e.c.h)>.8||E.t==='su'&&E.rad?.zieht())?1600:3000;
+function saum(E,K){const{e,i}=E;if(!saumAn(e.su))return i;const t=K+JSON.stringify(e.su);if(E.b0?.i===i&&E.b0.t===t)return E.b0.c;const nw=i.naturalWidth,nh=i.naturalHeight,m=Math.min(1,K/Math.max(nw,nh),i.width/nw),W=Math.round(nw*m),da=E.bq?.i===i&&E.bq.c.width===W,q=da?E.bq.c:cv(nw*m,nh*m);if(!da){q.getContext('2d').drawImage(i,0,0,q.width,q.height);if(TMP)E.bq=K>1600?null:{i,c:q}}const c=saumS(q,e.su,[0,0,1,1],9*q.width/nw);if(!TMP)leerC(q);c.naturalWidth=nw;c.naturalHeight=nh;E.b0={i,t,c};E.b1=E.b2=null;return c}
 
 /* Original mit Retusche und Perspektive, höchstens K Pixel lang. Ohne beides bleibt es das Original selbst. */
 function grund(E,K){const{e}=E,i=saum(E,K),re=e.re||[],nw=i.naturalWidth,nh=i.naturalHeight,J=re.map(s=>JSON.stringify(s));let q=E.b1;
 if(!q||q.i!==i||q.K!==K||q.J.length>J.length||q.J.some((s,n)=>s!==J[n])){const m=Math.min(1,K/Math.max(nw,nh),(i.width||nw)/nw),c=cv(nw*m,nh*m);c.getContext('2d').drawImage(i,0,0,c.width,c.height);c.naturalWidth=nw;c.naturalHeight=nh;q=E.b1={i,K,J:[],c,k:c.width/nw};E.b2=null}
 if(q.J.length<J.length){for(const s of re.slice(q.J.length))heilen(q.c,s,q.k);q.J=J;E.b2=null}return q.c}
-function basis(E,K){const{e,i}=E,[a,b]=pAB(e);if(!e.re?.length&&!a&&!b)return saum(E,K);const q=grund(E,K);if(!a&&!b)return q;
+function basis(E,K){bildF(E);const{e,i}=E,[a,b]=pAB(e);if(!e.re?.length&&!a&&!b)return saum(E,K);const q=grund(E,K);if(!a&&!b)return q;
 if(E.b2?.k!==a+'|'+b){const c=schritt('w',FSW,[q],(g,U)=>g.uniform2f(U('ab'),a,b));c.naturalWidth=i.naturalWidth;c.naturalHeight=i.naturalHeight;E.b2={k:a+'|'+b,c}}return E.b2.c}
 
 /* ---- Bereiche ---- */

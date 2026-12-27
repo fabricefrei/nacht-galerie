@@ -12,9 +12,11 @@ const rest=(e,i)=>{const D=i?.drin;if(!D)return e;return{...e,a:Object.fromEntri
 /* Regler des Editors in Regler des Kerns: 100 bei der Belichtung sind 4 Blenden */
 const reglerK=e=>{const a=e.a,v=k=>a[k]||0,hd=a.hd??100;return{belichtung:v('ex')/25,lichter:v('hi'),schatten:v('sh'),kontrast:v('ct'),schwarz:-v('bp'),temperatur:v('wa'),toenung:v('ti'),saettigung:v('sa'),lebendigkeit:v('vi'),schaerfe:25+.75*v('sf'),entrauschen:v('gl'),hdr:hd>0,hdrStaerke:hd,...(hmLeer(e.hm)?{}:{farben:e.hm})}},reglerT=e=>JSON.stringify(reglerK(e));
 /* Paket des Kerns lesen. Beide Bilder bekommen die Masse des ganzen Fotos, danach richtet sich die Geometrie. */
-function ausPaket(b,nat,mitGain){const n=new DataView(b).getUint32(4,true),k=JSON.parse(new TextDecoder().decode(new Uint8Array(b,8,n))),a=8+n,fl=(o,w,h)=>{const c=cv(w,h);c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(b,o,w*h*4),w,h),0,0);[c.naturalWidth,c.naturalHeight]=nat||k.ganz;return c};
-return{i:k.w?fl(a,k.w,k.h):null,gm:mitGain&&k.gain?{c:fl(a+k.w*k.h*4,k.gw,k.gh),g:k.gain}:null}}
-const kernBild=async(h,e,kante,mitGain,feld)=>{const x=ausPaket(await(await kernF('rechne',{h,regler:reglerK(e),kante,...(feld?{ausschnitt:feld}:{})})).arrayBuffer(),e.n,mitGain);x.i.drin=DRINK;if(x.gm)x.gm.fest=true;return x};
+function ausPaket(b,nat,mitGain,roh){const n=new DataView(b).getUint32(4,true),k=JSON.parse(new TextDecoder().decode(new Uint8Array(b,8,n))),a=8+n,fl=(o,w,h)=>{const c=cv(w,h);c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(b,o,w*h*4),w,h),0,0);[c.naturalWidth,c.naturalHeight]=nat||k.ganz;return c};
+/* roh: nur die Bytes, bildF() macht bei Bedarf eine Fläche daraus */
+return{i:!k.w?null:roh?{bytes:new Uint8ClampedArray(b,a,k.w*k.h*4),width:k.w,height:k.h,naturalWidth:(nat||k.ganz)[0],naturalHeight:(nat||k.ganz)[1]}:fl(a,k.w,k.h),gm:mitGain&&k.gain?{c:fl(a+k.w*k.h*4,k.gw,k.gh),g:k.gain}:null}}
+const bildF=E=>{const r=E.i;if(!r.bytes)return;const c=cv(r.width,r.height);c.getContext('2d').putImageData(new ImageData(r.bytes,r.width,r.height),0,0);c.naturalWidth=r.naturalWidth;c.naturalHeight=r.naturalHeight;c.drin=r.drin;E.i=c};
+const kernBild=async(h,e,kante,mitGain,feld)=>{const x=ausPaket(await(await kernF('rechne',{h,regler:reglerK(e),kante,...(feld?{ausschnitt:feld}:{})})).arrayBuffer(),e.n,mitGain,kante===GROB);x.i.drin=DRINK;if(x.gm)x.gm.fest=true;return x};
 /* Vorschau entwickeln. null: von etwas Neuerem überholt */
 async function entwK(q,e,kante,mitGain,feld){for(let n=0;;n++)try{return await kernBild(q.h,e,kante,mitGain,feld)}catch(x){if(x.code===409)return null;if(x.code!==410||n)throw x;/* ein anderes Fenster der App hat die Aufnahme geschlossen */q.h=(await kernAuf(q)).h;if(q.zu){aufnahmeZu(q);return null}}}
 /* Fürs Sichern in voller Auflösung öffnen, rechnen und gleich wieder schliessen */
@@ -60,7 +62,7 @@ E.e.a.wa=grenz(w[0]);E.e.a.ti=grenz(w[1]);E.pip=false;E.reg=E.regs.fb='wa';pan()
    bekommt «kein Gewinn», mit reichlich Rand, sonst liesse sich dort noch erkennen, was verdeckt ist. Retuschiertes wird mit demselben Rand wie im
    Bild von nebenan gefüllt, sonst bliebe im hellen Himmel ein dunkler Fleck. */
 const hatGain=async b=>{const t=new TextDecoder('latin1').decode(await b.arrayBuffer());return/hdrgm|iso:ts:21496|tmap/.test(t)};
-async function gainL(q,b){if(!/jpe?g|hei|avif/.test(q.o.mime)||!await kernDa())return null;/* Von Immich lädt der Kern das Original nochmals, darum zuerst nachsehen */if(b&&!await hatGain(b))return null;
+async function gainL(q,b){if(!/jpe?g|hei|avif/.test(q.o.mime)||!await kernDa())return null;/* Von Immich lädt der Kern das Original nochmals, darum zuerst nachsehen. b.hdr: Die App hat das Zusatzbild schon entfernt */if(b&&!b.hdr&&!await hatGain(b))return null;
 try{const r=await fetch('kern/gain/'+q.o.id);if(r.status===404||r.status===503)return null;if(!r.ok)throw Error(await r.text());return ausPaket(await r.arrayBuffer(),null,true).gm}catch(x){console.warn(x);q.ohneHdr=true;return null}}
 const istGrau=e=>(e.a.sa||0)<=-100||e.fi>0&&FIL[e.fi]?.[1]===0&&e.fs>=100;
 /* Gainmap zum Ausschnitt c eines Bilds mit W × H Punkten: {c Fläche, g Angaben} oder null */
@@ -87,7 +89,7 @@ return{c:o,g}}
 let hlNr=0,hlT,hlWar=false;const hlAuf=an=>document.documentElement.classList.toggle('hdl',an);
 function hlStopp(){clearTimeout(hlT);hlNr=0;hlAuf(false)}
 function hlAus(){hlStopp();if(!hlWar)return;hlWar=false;hdBald(()=>{if(!hlNr)Hdr.liveAus(0)})}
-const hlRuhe=E=>ED===E&&!E.busy&&!E.vgl&&!E.finger&&!E.rad?.zieht()&&!E.Q.lauf&&!E.rf;
+const hlRuhe=E=>ED===E&&!E.busy&&!E.vgl&&!E.zg&&!E.finger&&!E.rad?.zieht()&&!E.Q.lauf&&!E.rf;
 function hlBald(E){clearTimeout(hlT);if(!window.Hdr?.liveNr||!hdGeht())return;if(!E.gm||E.t==='zu'||E.t==='su'||(E.e.a.hd??100)===0){hlAus();return}if(!hlRuhe(E)||E.t==='be'&&E.bs!==null)return;hlT=setTimeout(()=>hlZeige(E),250)}
 async function hlZeige(E){if(!hlRuhe(E))return;const z=$('#bue canvas'),nr=Hdr.liveNr();if(!nr||!z.width)return;hlNr=nr;hlWar=true;let ok=false;
 try{const x=sauber(E,()=>{const k=gainZu(E,E.c,z.width,z.height);return k&&{g:k.g,gm:k.c.getContext('2d').getImageData(0,0,k.c.width,k.c.height)}});if(!x)return;const s=z.getContext('2d').getImageData(0,0,z.width,z.height),r=z.getBoundingClientRect();

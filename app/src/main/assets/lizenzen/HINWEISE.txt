@@ -24,6 +24,7 @@ LibRaw im Original: https://github.com/LibRaw/LibRaw
 Rechenkern (lib/…/libnacht_android.so)
 Rechenkern aus Nacht Studio, von der zweiten Person des Projekts, für diese App angepasst und ergänzt. Er entwickelt RAW-Dateien und liest und schreibt HDR-Fotos.
 Sein Quelltext liegt im Ordner kern/ des Repositorys. Die Bibliotheken darin sind unverändert, ihre genauen Fassungen stehen in kern/Cargo.lock, der Quelltext liegt auf https://crates.io.
+Das Verfahren «inpaint opposed» für ausgebrannte Stellen ist aus darktable bekannt (https://github.com/darktable-org/darktable, GNU General Public License 3.0 oder später).
 
 rawler 0.8.0, liest die RAW-Formate
 Copyright Daniel Vogelbacher, Pedro Côrte-Real und weitere

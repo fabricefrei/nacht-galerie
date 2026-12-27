@@ -446,7 +446,9 @@ final class Medien implements MiniServer.Quelle {
                 if (art == Hdr.ULTRA) {
                     byte[] b = alles(zu);
                     if (a.laenge > 0 && b.length != a.laenge) throw new IOException("Die Übertragung ist abgebrochen");
-                    return MiniServer.Antwort.bytes("image/jpeg", Hdr.ohneGainmap(b));
+                    MiniServer.Antwort o = MiniServer.Antwort.bytes("image/jpeg", Hdr.ohneGainmap(b));
+                    o.ohneHdr = true;
+                    return o;
                 }
                 File t = File.createTempFile("png", null, k.getCacheDir());
                 try {
