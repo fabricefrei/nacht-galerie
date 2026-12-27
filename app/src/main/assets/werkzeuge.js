@@ -31,7 +31,7 @@ const GVF=GVS.replace('.5-p.y*.5','p.y*.5+.5');
 function glProg(G,name,fs,vs=GVS){const{g}=G;let P=(G.zus||={})[name];if(P)return P;const sh=(t,s)=>{const o=g.createShader(t);g.shaderSource(o,s);g.compileShader(o);if(!g.getShaderParameter(o,g.COMPILE_STATUS))console.error(g.getShaderInfoLog(o));return o},p=g.createProgram();g.attachShader(p,sh(g.VERTEX_SHADER,vs));g.attachShader(p,sh(g.FRAGMENT_SHADER,fs));g.bindAttribLocation(p,G.ort,'p');g.linkProgram(p);const u={};return G.zus[name]={p,U:n=>u[n]??(u[n]=g.getUniformLocation(p,n))}}
 /* o.da: die Bilder liegen schon auf der Grafikkarte, o.direkt: Ergebnis ohne Zwischenkopie */
 function schritt(name,fs,bilder,f,o={}){const G=glInit();if(!G)return bilder[0];const{g,c}=G,q=bilder[0];const P=glProg(G,name,fs);
-glGross(c,q);g.viewport(0,0,c.width,c.height);g.useProgram(P.p);G.sk=null;if(!o.da)bilder.forEach((b,n)=>{g.activeTexture(g.TEXTURE3+n);g.texImage2D(g.TEXTURE_2D,0,n?g.RGBA:g.RGB,n?g.RGBA:g.RGB,g.UNSIGNED_BYTE,b)});g.uniform1i(P.U('t'),3);if(bilder[1])g.uniform1i(P.U('m'),4);f(g,P.U);g.drawArrays(g.TRIANGLES,0,3);g.useProgram(G.p);if(o.direkt)return c;const k=cv(q.width,q.height);k.getContext('2d').drawImage(c,0,0);return k}
+glGross(c,q);g.viewport(0,0,c.width,c.height);g.useProgram(P.p);G.sk=null;if(!o.da)bilder.forEach((b,n)=>{g.activeTexture(g.TEXTURE3+n);g.texImage2D(g.TEXTURE_2D,0,n?g.RGBA:g.RGB,n?g.RGBA:g.RGB,g.UNSIGNED_BYTE,b)});g.uniform1i(P.U('t'),3);if(bilder[1])g.uniform1i(P.U('m'),4);f(g,P.U);g.drawArrays(g.TRIANGLES,0,3);g.useProgram(G.p);if(o.direkt)return c;return holGL(G,cv(q.width,q.height))}
 
 /* ---- Beim Ziehen ----
    Nach dem Sichern sind 2D-Flächen auf manchen Geräten sehr langsam. Darum liegt das Bild beim Ziehen einmal als Textur bereit, Lage und
@@ -96,7 +96,7 @@ float kt=smoothstep(.3,.65,(a-b)/(a+b+.01)),q=max(c.r,max(c.g,c.b))+1e-4,m=smoot
 /* zv: Lage des Stücks c im ganzen Bild, ra: so weit reicht ein Saum, in Punkten von c */
 const saumS=(c,s,zv,ra)=>schritt('s',FSS,[c],(g,U)=>{const v=k=>(s[k]||0)/100,k=s.ca&&s.k||[0,0];g.uniform4f(U('zv'),...zv);g.uniform2f(U('px'),1/c.width,1/c.height);g.uniform2f(U('ca'),k[0]+v('cr')*.0025,k[1]+v('cb')*.0025);g.uniform1f(U('vi'),v('vi'));g.uniform1f(U('gn'),v('gn'));g.uniform1f(U('ra'),Math.max(1.5,ra))});
 /* Kleine Fassung mit linearen Werten, wie sie saeume() und saumOrt() vom Sensor kennen */
-function saumP(i){const c=kleinC(i,1600),w=c.width,h=c.height,p=c.getContext('2d').getImageData(0,0,w,h).data;leerC(c);return{w,h,p}}
+function saumP(i){const c=kleinC(i,1600,true),w=c.width,h=c.height,p=c.getContext('2d').getImageData(0,0,w,h).data;leerC(c);return{w,h,p}}
 function saumL({w,h,p}){const d=new Uint16Array(w*h*3),T=Uint16Array.from({length:256},(_,v)=>(v/255)**2.2*21000+256);for(let n=0,m=0;n<p.length;n+=4){d[m++]=T[p[n]];d[m++]=T[p[n+1]];d[m++]=T[p[n+2]]}return{w,h,d}}
 const saumK=i=>saumL(saumP(i));
 /* Misst einmal je Bild, neben der Oberfläche her: s Verschiebung von Rot und Blau, o Startplatz der Lupe */

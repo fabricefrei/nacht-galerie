@@ -12,9 +12,9 @@ const rest=(e,i)=>{const D=i?.drin;if(!D)return e;return{...e,a:Object.fromEntri
 /* Regler des Editors in Regler des Kerns: 100 bei der Belichtung sind 4 Blenden */
 const reglerK=e=>{const a=e.a,v=k=>a[k]||0,hd=a.hd??100;return{belichtung:v('ex')/25,lichter:v('hi'),schatten:v('sh'),kontrast:v('ct'),schwarz:-v('bp'),temperatur:v('wa'),toenung:v('ti'),saettigung:v('sa'),lebendigkeit:v('vi'),schaerfe:25+.75*v('sf'),entrauschen:v('gl'),hdr:hd>0,hdrStaerke:hd,...(hmLeer(e.hm)?{}:{farben:e.hm})}},reglerT=e=>JSON.stringify(reglerK(e));
 /* Paket des Kerns lesen. Beide Bilder bekommen die Masse des ganzen Fotos, danach richtet sich die Geometrie. */
-function ausPaket(b,nat,mitGain,roh){const n=new DataView(b).getUint32(4,true),k=JSON.parse(new TextDecoder().decode(new Uint8Array(b,8,n))),a=8+n,fl=(o,w,h)=>{const c=cv(w,h);c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(b,o,w*h*4),w,h),0,0);[c.naturalWidth,c.naturalHeight]=nat||k.ganz;return c};
+function ausPaket(b,nat,mitGain,roh){const n=new DataView(b).getUint32(4,true),k=JSON.parse(new TextDecoder().decode(new Uint8Array(b,8,n))),a=8+n,fl=(o,w,h,weich)=>{const c=cv(w,h,weich);c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(b,o,w*h*4),w,h),0,0);[c.naturalWidth,c.naturalHeight]=nat||k.ganz;return c};
 /* roh: nur die Bytes, bildF() macht bei Bedarf eine Fläche daraus */
-return{i:!k.w?null:roh?{bytes:new Uint8ClampedArray(b,a,k.w*k.h*4),width:k.w,height:k.h,naturalWidth:(nat||k.ganz)[0],naturalHeight:(nat||k.ganz)[1]}:fl(a,k.w,k.h),gm:mitGain&&k.gain?{c:fl(a+k.w*k.h*4,k.gw,k.gh),g:k.gain}:null}}
+return{i:!k.w?null:roh?{bytes:new Uint8ClampedArray(b,a,k.w*k.h*4),width:k.w,height:k.h,naturalWidth:(nat||k.ganz)[0],naturalHeight:(nat||k.ganz)[1]}:fl(a,k.w,k.h),gm:mitGain&&k.gain?{c:fl(a+k.w*k.h*4,k.gw,k.gh,k.gw*k.gh>1e6),g:k.gain}:null}}
 const bildF=E=>{const r=E.i;if(!r.bytes)return;const c=cv(r.width,r.height);c.getContext('2d').putImageData(new ImageData(r.bytes,r.width,r.height),0,0);c.naturalWidth=r.naturalWidth;c.naturalHeight=r.naturalHeight;c.drin=r.drin;E.i=c};
 const kernBild=async(h,e,kante,mitGain,feld)=>{const x=ausPaket(await(await kernF('rechne',{h,regler:reglerK(e),kante,...(feld?{ausschnitt:feld}:{})})).arrayBuffer(),e.n,mitGain,kante===GROB);x.i.drin=DRINK;if(x.gm)x.gm.fest=true;return x};
 /* Vorschau entwickeln. null: von etwas Neuerem überholt */
@@ -23,7 +23,7 @@ async function entwK(q,e,kante,mitGain,feld){for(let n=0;;n++)try{return await k
 async function entwV(q,e){const{h}=await kernAuf(q,true);try{if(q.zu)throw Error('zu');return await kernBild(h,e,GL.max,true)}finally{kernZu(h)}}
 /* RAW mit rawdecoder.js entwickeln: alte Bearbeitungen mit e.raw, neue als Ersatz für den Kern */
 function entwR(R,e,voll){if(!e.v)return entw(R,e.raw||{},voll);const v=k=>e.a[k]||0,i=entw(R,{ev:v('ex'),hl:v('hi')/.8,sh:v('sh'),ko:v('ct'),te:v('wa')/1.2,ti:v('ti')/1.7},voll);if(!i)return i;if(e.n)[i.naturalWidth,i.naturalHeight]=e.n;i.drin=DRINR;return i}
-const neutralE=e=>({...kop(LEER),v:e.v,n:e.n}),kleinC=(i,K)=>{const m=Math.min(1,K/Math.max(i.width,i.height)),c=cv(i.width*m,i.height*m);c.getContext('2d').drawImage(i,0,0,c.width,c.height);c.naturalWidth=i.naturalWidth;c.naturalHeight=i.naturalHeight;return c};
+const neutralE=e=>({...kop(LEER),v:e.v,n:e.n}),kleinC=(i,K,weich)=>{const m=Math.min(1,K/Math.max(i.width,i.height)),c=cv(i.width*m,i.height*m,weich);c.getContext('2d').drawImage(i,0,0,c.width,c.height);c.naturalWidth=i.naturalWidth;c.naturalHeight=i.naturalHeight;return c};
 /* Beim Kern öffnen. false: Er fehlt oder kennt die Datei nicht. nur: noch nichts entwickeln */
 async function quelleK(q,e,nur){if(!await kernDa()){q.kein=true;return false}let a;try{a=await kernAuf(q)}catch(x){if(![422,503,507].includes(x.code))throw x;q.kein=true;return false}
 q.h=a.h;q.auto=a.auto;q.kante=a.kante;if(q.zu){aufnahmeZu(q);return true}e.n||=[a.w,a.h_];{const g=Math.max(a.w,a.h_),m=Math.min(1,kante()/g);q.o.rawi=`${q.o.name.split('.').pop().toUpperCase()}, ${a.w} × ${a.h_}`+(m<1?`, gesichert mit ${Math.round(a.w*m)} × ${Math.round(a.h_*m)}`:'')}if(nur)return true;
