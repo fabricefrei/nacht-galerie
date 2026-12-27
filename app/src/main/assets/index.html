@@ -159,7 +159,8 @@ button{transition:transform .16s cubic-bezier(.2,.9,.25,1)}button:active{transfo
 /* HDR: Das Foto zeichnet Android unter dieser Seite. Solange es zu sehen ist, ist alles darüber durchsichtig.
    Mit dunklem Farbschema malt der Browser sonst selbst einen dunklen Grund. */html.hdr{color-scheme:only light}html.hdr #app{color-scheme:dark}html.hdr,html.hdr body,html.hdr #app,html.hdr .grund{background:transparent!important}html.hdr #haupt,html.hdr #nav,html.hdr #kar{visibility:hidden!important}html.hdr .s.hd>*{opacity:0!important}
 /* Beim schnellen Wischen hinkt die Fläche etwas nach. Die Nachbarn decken sie darum ganz ab. */html.hdr .s:not(.hd){background:#000}
-#v #hdk{width:auto;padding:0 15px;font-size:14px;font-weight:600;white-space:nowrap}#hdk.laedt{opacity:.6}
+/* Hochkant unter den anderen Knöpfen, sonst bleibt für das Datum zu wenig Platz */#hdz{position:absolute;right:14px;top:calc(68px + var(--ro));display:flex;gap:8px}@media(orientation:portrait){.ob:has(#hdk:not([hidden])) .ort{padding-right:72px}.ob:has(#hdk:not([hidden])):has([data-a=kom]) .ort{padding-right:12px}}@media(orientation:landscape){#hdz{position:static}}
+#v #hdk{width:auto;padding:0 15px;font-size:14px;font-weight:600;white-space:nowrap}#v #hdk.an{background:#fff;color:#000;text-shadow:none}#hdk.laedt{opacity:.6}
 .d.st{display:flex;align-items:center;gap:3px}
 .txt{white-space:pre-wrap;user-select:text;-webkit-user-select:text;color:var(--fg)!important;font-size:17px!important;line-height:1.5}
 #dia,#aw,#col{position:absolute;inset:0;z-index:7;background:#000;color:#fff;overflow:hidden}#dia .ds{position:absolute;inset:0;overflow:hidden;background:#000}#dia .ds>*{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}#dia .dh{object-fit:cover;filter:blur(28px) brightness(.42);transform:scale(1.15)}

@@ -2,3 +2,4 @@ Die Bearbeitung ist für alle Fotos gleich aufgebaut: Zuschnitt, Licht, Farbe, F
 HDR bleibt beim Bearbeiten erhalten und lässt sich mit «Leuchten» stärker oder schwächer stellen.
 Graupunkt und Farbsäume gibt es jetzt für jedes Foto, eigene Filter haben eine Stärke.
 Im geteilten Bildschirm und in kleinen Fenstern lässt sich ein Foto jetzt gut bearbeiten.
+Bei HDR-Fotos schaltest du HDR und die Bildschirmhelligkeit direkt beim Foto um.

@@ -357,7 +357,8 @@ final class HdrSteuerung {
     }
 
     /** So viel heller als Weiss wird der Bildschirm gerade. 0, wenn Android es nicht sagt. */
-    private float spielraum() {
+    @JavascriptInterface
+    public float spielraum() {
         android.view.Display d = HdrBild.GEHT ? fenster.getDisplay() : null;
         return d == null ? 0 : verhaeltnis(d);
     }

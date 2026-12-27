@@ -25,6 +25,11 @@
   ],
   "news": [
     {
+      "date": "2026-12-27",
+      "title": "HDR direkt beim Foto umschalten",
+      "body": "HDR-Fotos haben in der Grossansicht einen Knopf für HDR und einen für die Bildschirmhelligkeit."
+    },
+    {
       "date": "2026-12-26",
       "title": "Eine Bearbeitung für alle Fotos",
       "body": "RAW-Fotos bearbeitest du mit denselben Reglern wie alle anderen, der eigene Bereich dafür entfällt."
