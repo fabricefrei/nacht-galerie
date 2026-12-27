@@ -34,7 +34,7 @@ jobs:
   schluessel:
     if: inputs.nur_schluessel
     runs-on: ubuntu-24.04
-    # Der Schlüssel liegt in dieser Umgebung. GitHub gibt ihn erst nach dem Ja von Dirk heraus.
+    # Der Schlüssel liegt in dieser Umgebung. GitHub gibt ihn nur an main und Tags v* heraus.
     environment: freigabe
     timeout-minutes: 5
     permissions: {}
