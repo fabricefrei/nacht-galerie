@@ -1,3 +1,7 @@
+import org.gradle.process.ExecOperations
+
+import javax.inject.Inject
+
 plugins { id 'com.android.application' }
 
 def signaturDatei = rootProject.file('signatur.properties')
@@ -15,8 +19,8 @@ android {
         applicationId 'app.nacht.galerie'
         minSdk 30
         targetSdk 35
-        versionCode 18
-        versionName '1.12'
+        versionCode 19
+        versionName '1.13'
     }
     // Gleicher Schlüssel für jeden Bau, damit sich neue Versionen über die alte installieren lassen.
     // Er liegt nicht im Repository, siehe LIESMICH.md. Ohne ihn signiert Android Studio Debug-Versionen mit seinem eigenen Schlüssel.
@@ -55,4 +59,118 @@ dependencies {
     implementation 'androidx.media3:media3-muxer:1.8.1'
     // FileProvider: bereinigte Kopien an andere Apps weitergeben
     implementation 'androidx.core:core:1.13.1'
+}
+
+/**
+ * Baut den Rechenkern (Ordner kern/, Rust) für die Handys mit 64 Bit (arm64). Braucht rustup und das NDK, siehe LIESMICH.md.
+ * Für den Emulator auf einem PC baut ihn «-Pemulator» zusätzlich für x86_64. Zum Verteilen nicht nötig, solche Handys gibt es praktisch nicht.
+ * Fehlt etwas davon, entsteht eine Debug-Version ohne Kern, sie rechnet wie auf 32-Bit-Handys. Eine Release-Version bricht ab.
+ */
+abstract class KernBauen extends DefaultTask {
+    @InputFiles
+    @PathSensitive(PathSensitivity.RELATIVE)
+    abstract ConfigurableFileCollection getQuellen()
+
+    @Internal
+    abstract DirectoryProperty getOrdner()
+
+    /** Zwischenstand von cargo */
+    @Internal
+    abstract DirectoryProperty getZiel()
+
+    @Input
+    abstract Property<Boolean> getPflicht()
+
+    /** Pfade zu cargo und zum NDK, leer wenn nicht gefunden */
+    @Input
+    abstract Property<String> getCargo()
+
+    @Input
+    abstract Property<String> getNdk()
+
+    @Input
+    abstract Property<Boolean> getEmulator()
+
+    @OutputDirectory
+    abstract DirectoryProperty getAusgabe()
+
+    @Inject
+    abstract ExecOperations getAusfuehren()
+
+    @TaskAction
+    void bauen() {
+        def aus = ausgabe.get().asFile
+        aus.deleteDir()
+        aus.mkdirs()
+        def fehlt = []
+        if (!cargo.get()) fehlt << 'cargo (Rust, https://rustup.rs)'
+        if (!ndk.get()) fehlt << 'das Android NDK (ANDROID_NDK_HOME setzen oder im SDK Manager «NDK (Side by side)» laden)'
+        if (fehlt) {
+            def text = "Für den Rechenkern fehlt ${fehlt.join(' und ')}."
+            if (pflicht.get()) throw new GradleException("$text Ohne ihn gibt es keine Release-Version, siehe LIESMICH.md, «App bauen».")
+            logger.warn("$text Diese Debug-Version entsteht ohne ihn.")
+            return
+        }
+        def windows = System.getProperty('os.name').startsWith('Windows')
+        def werkzeuge = new File(ndk.get(), 'toolchains/llvm/prebuilt').listFiles().find { it.directory }
+        def clang = { String ziel -> new File(werkzeuge, "bin/$ziel-clang${windows ? '.cmd' : ''}").path }
+        // Neuere Handys laden Speicherseiten zu 16 KB
+        def seiten = '-Wl,-z,max-page-size=16384'
+        def mitKern = ['arm64-v8a': 'aarch64-linux-android']
+        // Enthält eine App Programmteile nur für arm64, lässt Android sie auf anderen Geräten nicht installieren.
+        // Darum liegt für diese eine leere Bibliothek bei, die niemand lädt.
+        def leer = ['armeabi-v7a': 'armv7a-linux-androideabi30', 'x86': 'i686-linux-android30']
+        if (emulator.get()) mitKern['x86_64'] = 'x86_64-linux-android'
+        else leer['x86_64'] = 'x86_64-linux-android30'
+        mitKern.each { abi, rust ->
+            def name = rust.toUpperCase(Locale.ROOT).replace('-', '_')
+            def daheim = System.getenv('CARGO_HOME') ?: new File(System.getProperty('user.home'), '.cargo').path
+            // Pfade dieses Rechners gehören nicht in die App
+            def schalter = ["-Clink-arg=$seiten", "--remap-path-prefix=$daheim=cargo", "--remap-path-prefix=${ordner.get().asFile.path}=kern"]
+            ausfuehren.exec {
+                workingDir ordner.get().asFile
+                environment "CARGO_TARGET_${name}_LINKER", clang("${rust}30")
+                environment 'CARGO_ENCODED_RUSTFLAGS', schalter.join('\u001f')
+                environment 'CARGO_TARGET_DIR', ziel.get().asFile.path
+                commandLine cargo.get(), 'build', '--release', '--locked', '--package', 'nacht-android', '--target', rust
+            }
+            def lib = new File(ziel.get().asFile, "$rust/release/libnacht_android.so")
+            new File(aus, abi).mkdirs()
+            new File(aus, "$abi/${lib.name}").bytes = lib.bytes
+        }
+        leer.each { abi, rust ->
+            new File(aus, abi).mkdirs()
+            ausfuehren.exec {
+                workingDir ordner.get().asFile
+                commandLine clang(rust), '-shared', '-nostdlib', '-s', seiten, '-o', new File(aus, "$abi/libnacht_leer.so").path, 'android/leer.c'
+            }
+        }
+    }
+}
+
+def cargoPfad = {
+    def namen = ['cargo', 'cargo.exe']
+    def orte = (System.getenv('PATH') ?: '').split(File.pathSeparator).toList() + new File(System.getProperty('user.home'), '.cargo/bin').path
+    orte.collectMany { o -> namen.collect { new File(o, it) } }.find { it.file }?.path ?: ''
+}
+def ndkPfad = { File sdk ->
+    def orte = [System.getenv('ANDROID_NDK_HOME'), System.getenv('ANDROID_NDK_ROOT')].findAll().collect { new File(it) }
+    // Neuestes aus dem SDK, 28.2 vor 9.1
+    orte += (new File(sdk, 'ndk').listFiles() ?: []).toList().sort { it.name.tokenize('.').collect { t -> t.padLeft(9, '0') }.join('.') }.reverse()
+    orte.find { new File(it, 'toolchains/llvm/prebuilt').directory }?.path ?: ''
+}
+
+androidComponents {
+    onVariants(selector().all()) { v ->
+        def bauen = tasks.register("kern${v.name.capitalize()}", KernBauen) {
+            quellen.from(fileTree(rootProject.file('kern')) { exclude 'target/**', 'tests/**' })
+            ordner.set(rootProject.file('kern'))
+            ziel.set(layout.buildDirectory.dir('kern'))
+            pflicht.set(v.buildType == 'release')
+            emulator.set(providers.gradleProperty('emulator').map { it != 'false' }.orElse(false))
+            cargo.set(provider(cargoPfad))
+            ndk.set(sdkComponents.sdkDirectory.map { ndkPfad(it.asFile) })
+        }
+        v.sources.jniLibs.addGeneratedSourceDirectory(bauen) { it.ausgabe }
+    }
 }

@@ -44,6 +44,11 @@ final class Medien implements MiniServer.Quelle {
         Uri fremd(int nr);
 
         String status();
+
+        /** Der Editor zeigt sein Bild in HDR, siehe HdrSteuerung. */
+        default MiniServer.Antwort hdrLive(Map<String, String> f, InputStream inhalt) throws Exception {
+            return null;
+        }
     }
 
     private static final Uri ALLE = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL);
@@ -53,13 +58,20 @@ final class Medien implements MiniServer.Quelle {
     private final ContentResolver r;
     private final Fenster fenster;
     private final Kacheln karte;
+    private final Kern kern;
 
     Medien(Context k, Fenster fenster) {
         this.k = k.getApplicationContext();
         this.r = k.getContentResolver();
         this.fenster = fenster;
+        kern = new Kern(this.k, id -> uri(id, java.util.Collections.emptyMap()));
         karte = new Kacheln("https://tile.openstreetmap.org", "NachtGalerie/" + Neuerung.version(this.k) + " (Galerie-App fuer Android)", new File(this.k.getCacheDir(), "karte"));
         new Thread(() -> karte.aufraeumen(120_000_000L), "karte").start();
+    }
+
+    /** Das Fenster geht zu. Kann auf eine laufende Rechnung warten, darum nicht auf dem Hauptfaden. */
+    void ende() {
+        kern.ende();
     }
 
     @Override
@@ -113,6 +125,10 @@ final class Medien implements MiniServer.Quelle {
                 c.setPrimaryClip(android.content.ClipData.newPlainText("Text", lesen(inhalt).getString("text")));
                 return MiniServer.Antwort.json("{\"ok\":true}");
             }
+            case "kern":
+                return kern.antworte(t, post ? lesen(inhalt) : null);
+            case "hdr":
+                return post && t.length > 1 && t[1].equals("live") ? fenster.hdrLive(f, inhalt) : null;
             case "update":
                 return update(t.length > 1 ? t[1] : "", post ? lesen(inhalt) : null);
             case "offline":
@@ -430,7 +446,9 @@ final class Medien implements MiniServer.Quelle {
                 if (art == Hdr.ULTRA) {
                     byte[] b = alles(zu);
                     if (a.laenge > 0 && b.length != a.laenge) throw new IOException("Die Übertragung ist abgebrochen");
-                    return MiniServer.Antwort.bytes("image/jpeg", Hdr.ohneGainmap(b));
+                    MiniServer.Antwort o = MiniServer.Antwort.bytes("image/jpeg", Hdr.ohneGainmap(b));
+                    o.ohneHdr = true;
+                    return o;
                 }
                 File t = File.createTempFile("png", null, k.getCacheDir());
                 try {
@@ -1074,11 +1092,10 @@ final class Medien implements MiniServer.Quelle {
         long zeit = Long.parseLong(f.get("zeit"));
         File tmp = File.createTempFile("bild", ".jpg", k.getCacheDir());
         try {
-            try (OutputStream o = new FileOutputStream(tmp)) {
-                kopiere(inhalt, o);
-            }
+            byte[] gain = Kern.annehmen(f, inhalt, tmp);
             if (tmp.length() == 0) throw new IOException("Leeres Bild");
             exif(tmp, serverDaten(im, f.get("orig")), zeit, f.get("ort"));
+            Boolean hdr = gain == null ? null : (Boolean) Kern.packe(tmp, gain, f.get("gain"));
             Immich.Oeffner auf = () -> new FileInputStream(tmp);
             String id = im.hochladen(f.get("name"), "image/jpeg", tmp.length(), zeit, System.currentTimeMillis(), Immich.pruefsumme(auf), auf);
             String alt = f.get("ersetze");
@@ -1089,7 +1106,7 @@ final class Medien implements MiniServer.Quelle {
                     // Dann bleiben eben beide Fassungen auf dem Server.
                 }
             }
-            return new JSONObject().put("id", "i" + id).put("neu", alt == null).put("gr", tmp.length()).toString();
+            return new JSONObject().put("id", "i" + id).put("neu", alt == null).put("gr", tmp.length()).put("hdr", hdr).toString();
         } finally {
             tmp.delete();
         }
@@ -1142,17 +1159,19 @@ final class Medien implements MiniServer.Quelle {
         }
         // Erst vollständig zwischenspeichern, damit eine alte Bearbeitung bei einem Abbruch heil bleibt.
         File tmp = File.createTempFile("bild", ".jpg", k.getCacheDir());
+        Boolean hdr = null;
         try {
-            try (OutputStream o = new FileOutputStream(tmp)) {
-                kopiere(inhalt, o);
-            }
+            byte[] gain = Kern.annehmen(f, inhalt, tmp);
             if (tmp.length() == 0) throw new IOException("Leeres Bild");
             if (!gif) exif(tmp, handyDaten(f.get("orig")), zeit, f.get("ort"));
+            if (gain != null) hdr = Kern.packe(tmp, gain, f.get("gain"));
+            // Eine frühere Bearbeitung wird beim Öffnen geleert, darum vorher nachsehen, ob die neue Platz hat
+            if (Environment.getExternalStorageDirectory().getUsableSpace() < tmp.length() + 5_000_000) throw new IOException("Zu wenig freier Speicherplatz");
             try (InputStream in = new FileInputStream(tmp); OutputStream o = r.openOutputStream(ziel, "wt")) {
                 if (o == null) throw new IOException("Datei nicht beschreibbar");
                 kopiere(in, o);
             }
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException | Error e) {
             if (neu) r.delete(ziel, null, null);
             throw e;
         } finally {
@@ -1163,7 +1182,7 @@ final class Medien implements MiniServer.Quelle {
             v.put(MediaStore.MediaColumns.IS_PENDING, 0);
             r.update(ziel, v, null, null);
         }
-        return new JSONObject().put("id", ContentUris.parseId(ziel)).put("neu", neu).toString();
+        return new JSONObject().put("id", ContentUris.parseId(ziel)).put("neu", neu).put("hdr", hdr).toString();
     }
 
     /** Aufnahmedatum, Kamera und Ort vom Original übernehmen. */

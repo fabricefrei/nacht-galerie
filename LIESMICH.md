@@ -10,6 +10,9 @@ Wir arbeiten zu zweit an der App. Hier steht, wer wann was gemacht hat, das Neue
 
 | Datum | Wer | Was |
 |---|---|---|
+| 27.12.2026 | Dirk | Befunde aus dem Test der 1.13 behoben: HDR-JPG von Immich behalten beim Bearbeiten ihr HDR. «Zurück» fragt auch dann nach, wenn der Finger noch am Regler zieht. Lässt sich ein RAW nicht entwickeln, sagt die App, dass sie das eingebettete Vorschaubild bearbeitet, und wie gross es ist. Beim Ziehen an den Reglern rechnet die Grafikkarte allein, Farbsäume misst die App im Hintergrund. Beim Sichern liest sie keine grossen Flächen mehr von der Grafikkarte zurück, das bremste im Emulator danach die Regler. «Automatisch» bei den Farbsäumen lässt einen eigenen Wert bei Violett stehen |
+| 26.12.2026 | Dirk | Version 1.13 (Code 19): Bildeditor überdacht, für alle Fotos gleich: Der Reiter RAW entfällt, Licht und Farbe entwickeln RAW-Fotos direkt mit dem Rechenkern, ohne Kern wie bisher in der App. HDR bleibt beim Bearbeiten erhalten, neu mit Regler «Leuchten» und Anzeige im Editor. Verdecktes, Retuschiertes und Weggeschnittenes ist auch im HDR-Zusatzbild weg, Retuschiertes ohne dunklen Fleck im hellen Himmel. Graupunkt und Farbsäume gibt es für jedes Foto, eigene Filter haben eine Stärke, nochmals auf «Auto» tippen holt die eigenen Werte zurück. «Werte kopieren» und «Gleich bearbeiten» gelten auch für RAW. Ein RAW lässt sich ohne Änderung sichern, Zurückgesetztes auch. Reicht der Speicher nicht für die volle Grösse, sagt es die App und fragt. Frühere Bearbeitungen sehen aus wie vorher. Im geteilten Bildschirm und in kleinen Fenstern stehen die Knöpfe links und rechts neben dem Bild, damit es gross genug bleibt |
+| 26.12.2026 | Dirk | Rechenkern aus Nacht Studio eingebaut (Ordner `kern/`, Rust): RAW mit HDR entwickeln, Gainmap von HDR-Fotos lesen und bearbeitete Bilder als HDR-Foto sichern. Android zeigt das bearbeitete Bild schon im Editor in HDR. Handys mit 32 Bit rechnen weiter wie bisher. Zum Bauen einer Release-Version braucht es neu Rust und das NDK. Die APK wächst dadurch auf rund 8 MB, der Kern ist nur für 64-Bit-Handys (arm64) dabei |
 | 26.12.2026 | Dirk | Freigaben laufen ohne Bestätigung durch. Der Signaturschlüssel bleibt in der Umgebung «freigabe», nur für `main` und Tags `v*` |
 | 26.12.2026 | Dirk | Signaturschlüssel besser geschützt: Der Ablauf «Freigabe» bekommt ihn nur noch auf `main` und nach Dirks Ja (Umgebung «freigabe»). Setzt ein öffentliches Repository voraus |
 | 26.12.2026 | Dirk | `dashboard.json` mit Titelbild und Screenshots für das Projekte-Dashboard, dazu die Regeln zum Nachführen in `AGENTS.md`. An der App ändert sich nichts |
@@ -72,6 +75,15 @@ Wir arbeiten zu zweit an der App. Hier steht, wer wann was gemacht hat, das Neue
 2. Warten, bis «Gradle Sync» fertig ist. Fehlende Teile bietet Android Studio zum Laden an.
 3. Handy per USB verbinden und auf «Run» klicken, oder im Menü «Build» die APK erzeugen. Sie liegt danach in `app/build/outputs/apk/debug/`.
 
+### Rechenkern
+Der Teil in `kern/` ist in Rust geschrieben, Gradle baut ihn mit. Dafür braucht es:
+1. [rustup](https://rustup.rs). Die passende Rust-Version steht in `kern/rust-toolchain.toml`, rustup lädt sie beim ersten Bau selbst.
+2. Das NDK, in Android Studio unter «SDK Manager», «SDK Tools», «NDK (Side by side)». Liegt es anderswo, zeigt `ANDROID_NDK_HOME` darauf.
+
+Fehlt etwas davon, entsteht eine Debug-Version ohne Kern, eine Release-Version bricht mit einer Meldung ab. Der erste Bau dauert einige Minuten. Für den Emulator auf einem PC mit `-Pemulator` bauen, sonst fehlt dort der Kern.
+
+Tests: `cargo test` im Ordner `kern/`. Mit einer RAW-Datei in `NACHT_TEST_RAW` läuft auch der Test von der Datei bis zum fertigen Foto.
+
 ## Signaturschlüssel
 Der Schlüssel und sein Passwort liegen absichtlich nicht im Repository. Zum Ausprobieren braucht es sie nicht, Debug-Versionen signiert Android Studio dann mit einem eigenen Schlüssel. Eine so gebaute App lässt sich aber nicht über die bisherige installieren.
 
@@ -112,6 +124,7 @@ Angeboten wird nur eine Version, die zur App gehört, neuer ist und denselben od
 ## Aufbau
 - `MainActivity.java`: Fenster, Rechte, Teilen, Zurück-Taste
 - `Medien.java`: Bilder lesen, sichern, Papierkorb (MediaStore)
+- `Kern.java`, `kern/`: Rechenkern in Rust, entwickelt RAW, liest und schreibt HDR-Fotos (Ultra HDR). `kern/android` ist die Verbindung zu Java
 - `Video.java`: Schnitt und Farben in eine neue Videodatei rechnen (Media3)
 - `Angaben.java`: Ort und Kameradaten vor dem Teilen entfernen
 - `Immich.java`, `Konto.java`, `Hochladen.java`: Server, Einstellungen, Hochladen im Hintergrund
@@ -129,6 +142,7 @@ Angeboten wird nur eine Version, die zur App gehört, neuer ist und denselben od
 - `assets/stapel.js`: Serienbilder und Stapel
 - `assets/zuzweit.js`: Bilder der anderen, Kommentare
 - `assets/editor.js`, `assets/werkzeuge.js`: Bildeditor, weitere Werkzeuge (Perspektive, Farben, Kurve, Bereiche, Retusche, mehrere Bilder)
+- `assets/kern.js`: Rechenkern im Bildeditor, Graupunkt, Gainmap fürs Sichern und HDR beim Bearbeiten. `assets/rawdecoder.js` entwickelt RAW ohne Kern und frühere Bearbeitungen
 - `assets/collage.js`, `assets/gifwerk.js`: Collage und GIF
 - `MiniServer.java`: gibt der Oberfläche Bilder, nur auf 127.0.0.1 und mit Zufallsschlüssel
 - `assets/`: Oberfläche, Editor und RAW-Decoder. Farbprofile der Kameras stammen aus LibRaw.
@@ -147,4 +161,4 @@ Copyright (C) 2026 Die Mitwirkenden der Nacht-Galerie
 
 Die App ist freie Software unter der [GNU General Public License, Version 3](LICENSE). Wer sie weitergibt, auch verändert, muss den Quelltext unter derselben Lizenz mitgeben und die Urheberhinweise stehen lassen. Sie kommt ohne jede Gewährleistung.
 
-Der RAW-Decoder enthält Teile aus LibRaw (LGPL 2.1), die Bibliotheken stehen unter der Apache License 2.0. Einzelheiten stehen in [HINWEISE.txt](app/src/main/assets/lizenzen/HINWEISE.txt).
+Der RAW-Decoder enthält Teile aus LibRaw (LGPL 2.1), der Rechenkern verwendet rawler (LGPL 2.1) und weitere Rust-Bibliotheken unter freien Lizenzen, die übrigen Bibliotheken stehen unter der Apache License 2.0. Einzelheiten stehen in [HINWEISE.txt](app/src/main/assets/lizenzen/HINWEISE.txt).

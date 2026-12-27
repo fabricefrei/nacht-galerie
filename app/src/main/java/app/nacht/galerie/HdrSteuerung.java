@@ -2,17 +2,31 @@ package app.nacht.galerie;
 
 import android.app.Activity;
 import android.content.pm.ActivityInfo;
+import android.graphics.Bitmap;
+import android.graphics.ColorSpace;
+import android.graphics.RectF;
 import android.net.ConnectivityManager;
 import android.net.NetworkCapabilities;
 import android.webkit.JavascriptInterface;
 
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.EOFException;
 import java.io.File;
 import java.io.FilterOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InterruptedIOException;
 import java.io.OutputStream;
+import java.nio.ByteBuffer;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
 /** Verbindet die Oberfläche (dort "window.Hdr") mit der HDR-Fläche und holt die Fotos dafür. */
@@ -24,6 +38,8 @@ final class HdrSteuerung {
     private final ExecutorService holen = Executors.newCachedThreadPool();
     private final ExecutorService rechnen = Executors.newSingleThreadExecutor();
     final HdrFlaeche flaeche;
+    /** Für das Bild im Editor. Getrennt, weil in der Fotoansicht währenddessen noch ein Original ankommen kann. */
+    final HdrFlaeche live;
     private volatile int aktuell;
     private volatile Auftrag auftrag;
 
@@ -43,11 +59,14 @@ final class HdrSteuerung {
         this.medien = medien;
         this.js = js;
         flaeche = new HdrFlaeche(fenster, r -> starte(rechnen, r));
+        live = new HdrFlaeche(fenster, r -> starte(rechnen, r));
     }
 
     void ende() {
         aktuell = -1;
         zeigt = false;
+        liveZu = Integer.MAX_VALUE;
+        liveWeg();
         haupt.removeCallbacksAndMessages(null);
         flaeche.setze(null, false);
         holen.shutdownNow();
@@ -99,11 +118,8 @@ final class HdrSteuerung {
     public void sichtbar(boolean ja) {
         fenster.runOnUiThread(() -> {
             flaeche.setVisibility(ja ? android.view.View.VISIBLE : android.view.View.INVISIBLE);
-            haupt.removeCallbacks(pruefen);
-            leuchten(ja);
             zeigt = ja;
-            versuche = 0;
-            if (ja) haupt.postDelayed(pruefen, 900);
+            licht();
             if (!ja && aktuell != gezeigt) flaeche.setze(null, false);
         });
     }
@@ -112,10 +128,23 @@ final class HdrSteuerung {
 
     private final android.os.Handler haupt = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable pruefen = this::pruefe;
+    private final Runnable licht = this::licht;
     private boolean zeigt;
     /** Nummer des Fotos, das auf der Fläche liegt. */
     private int gezeigt;
     private int versuche;
+
+    private boolean hdrDa() {
+        return zeigt || liveDa != 0;
+    }
+
+    private void licht() {
+        haupt.removeCallbacks(licht);
+        haupt.removeCallbacks(pruefen);
+        leuchten(hdrDa());
+        versuche = 0;
+        if (hdrDa()) haupt.postDelayed(pruefen, 900);
+    }
 
     /**
      * Ab Android 15 bleibt das Fenster nach dem ersten HDR-Foto im HDR-Modus, und nur der gewünschte Spielraum wechselt.
@@ -136,19 +165,183 @@ final class HdrSteuerung {
 
     /** Leuchtet das Display trotz HDR-Foto nicht auf, den Wunsch noch einmal neu stellen: höchstens dreimal, vor Android 15 nur einmal, weil es dort flackern kann. */
     private void pruefe() {
-        if (!zeigt || !HdrBild.GEHT || versuche >= (android.os.Build.VERSION.SDK_INT >= 35 ? 3 : 1)) return;
+        if (!hdrDa() || !HdrBild.GEHT || versuche >= (android.os.Build.VERSION.SDK_INT >= 35 ? 3 : 1)) return;
         float s = spielraum();
         if (s == 0 || s > 1.05f) return;
         versuche++;
         leuchten(false);
         helligkeitSetzen(true);
         haupt.postDelayed(() -> {
-            if (!zeigt) return;
+            if (!hdrDa()) return;
             leuchten(true);
             helligkeitSetzen(false);
             flaeche.invalidate();
+            live.invalidate();
             haupt.postDelayed(pruefen, 900);
         }, 120);
+    }
+
+    // ---- Bild im Editor: Er schickt sein fertiges Bild mit Gainmap, wenn nichts mehr in Bewegung ist ----
+
+    private static final int LIVE_PUNKTE = 20_000_000;
+    private final Object liveEinzeln = new Object();
+    private final AtomicInteger liveZaehler = new AtomicInteger();
+    /** Bis und mit dieser Nummer ist alles vorbei. */
+    private volatile int liveZu;
+    // Nur auf dem Hauptfaden: Nummer und Bild auf der Fläche, 0 ohne
+    private int liveDa;
+    private HdrBild liveBild;
+
+    /** Bildschirm und Android können HDR zeigen. */
+    static boolean geht(Activity a) {
+        return HdrBild.GEHT && a.getDisplay() != null && a.getDisplay().isHdr();
+    }
+
+    private boolean liveGilt(int nr) {
+        return nr > liveZu && nr == liveZaehler.get();
+    }
+
+    /** Nummer für das nächste Bild. Ältere, die noch unterwegs sind, kommen damit nicht mehr auf die Fläche. 0, wenn HDR hier nicht geht. */
+    @JavascriptInterface
+    public int liveNr() {
+        return geht(fenster) ? liveZaehler.incrementAndGet() : 0;
+    }
+
+    /** Alles bis und mit dieser Nummer ausblenden oder gar nicht erst zeigen, bei 0 alles. */
+    @JavascriptInterface
+    public void liveAus(int nr) {
+        int bis = nr > 0 ? nr : liveZaehler.get();
+        synchronized (liveZaehler) {
+            liveZu = Math.max(liveZu, bis);
+        }
+        fenster.runOnUiThread(() -> {
+            if (liveDa == 0 || liveDa > bis) return;
+            liveWeg();
+            // Meist folgt gleich das nächste HDR-Bild. Dazwischen soll die Helligkeit nicht hin und her gehen.
+            haupt.removeCallbacks(licht);
+            haupt.postDelayed(licht, 400);
+        });
+    }
+
+    @JavascriptInterface
+    public void liveLage(int nr, float x, float y, float breite, float hoehe) {
+        RectF o = liveOrt(x, y, breite, hoehe);
+        fenster.runOnUiThread(() -> {
+            if (nr != 0 && nr == liveDa) live.ort(o);
+        });
+    }
+
+    /** CSS-Punkte in Bildschirmpunkte. Der Browser rundet jeden Rand für sich, genauso hier, sonst springt das Bild beim Umschalten. */
+    private RectF liveOrt(float x, float y, float breite, float hoehe) {
+        float d = fenster.getResources().getDisplayMetrics().density;
+        return new RectF(rand(x * d), rand(y * d), rand((x + breite) * d), rand((y + hoehe) * d));
+    }
+
+    /** Der Browser rechnet in 64steln. Der kleine Zuschlag fängt nur auf, was beim Umrechnen in CSS-Punkte verloren geht, sonst läge ein halber Punkt daneben. */
+    private static float rand(float v) {
+        return (float) Math.floor(v + .504f);
+    }
+
+    private void liveWeg() {
+        HdrBild alt = liveBild;
+        liveDa = 0;
+        liveBild = null;
+        live.setVisibility(android.view.View.INVISIBLE);
+        live.setze(null, null);
+        if (alt != null) alt.freigeben();
+    }
+
+    /** Läuft auf einem Faden des Servers. Die Antwort kommt, wenn das Bild unter der Oberfläche liegt. */
+    MiniServer.Antwort live(Map<String, String> f, InputStream inhalt) throws IOException, InterruptedException {
+        if (!HdrBild.GEHT) return MiniServer.Antwort.fehler(503, "HDR geht auf diesem Handy nicht");
+        int nr;
+        HdrBild b;
+        RectF ort;
+        try {
+            nr = Integer.parseInt(f.get("nr"));
+            int w = Integer.parseInt(f.get("w"));
+            int h = Integer.parseInt(f.get("h"));
+            int gw = Integer.parseInt(f.get("gw"));
+            int gh = Integer.parseInt(f.get("gh"));
+            JSONObject gain = new JSONObject(String.valueOf(f.get("gain")));
+            ort = liveOrt(zahl(f, "x"), zahl(f, "y"), zahl(f, "b"), zahl(f, "ho"));
+            if (w <= 0 || h <= 0 || gw <= 0 || gh <= 0 || (long) w * h > LIVE_PUNKTE || (long) gw * gh > LIVE_PUNKTE || ort.isEmpty()) {
+                return MiniServer.Antwort.fehler(400, "Unpassende Masse");
+            }
+            // Nacheinander, damit überholte Bilder nicht zusammen im Speicher liegen
+            synchronized (liveEinzeln) {
+                b = lies(nr, inhalt, w, h, gw, gh, gain);
+            }
+        } catch (JSONException | IllegalArgumentException | EOFException e) {
+            return MiniServer.Antwort.fehler(400, "Unvollständige Anfrage: " + e.getMessage());
+        } catch (OutOfMemoryError e) {
+            return MiniServer.Antwort.fehler(507, "Dafür reicht der Speicher nicht");
+        }
+        if (b == null) return ueberholt();
+        CompletableFuture<Boolean> da = new CompletableFuture<>();
+        fenster.runOnUiThread(() -> da.complete(liveZeige(nr, b, ort)));
+        try {
+            return da.get(5, TimeUnit.SECONDS) ? MiniServer.Antwort.json("{\"ok\":true}") : ueberholt();
+        } catch (TimeoutException | java.util.concurrent.ExecutionException e) {
+            liveAus(nr);
+            return MiniServer.Antwort.fehler(503, "Das Bild liess sich nicht zeigen");
+        }
+    }
+
+    private static MiniServer.Antwort ueberholt() {
+        return MiniServer.Antwort.fehler(409, "Von einer neueren Anfrage überholt");
+    }
+
+    private static float zahl(Map<String, String> f, String name) {
+        float z = Float.parseFloat(String.valueOf(f.get(name)));
+        if (Float.isNaN(z) || Float.isInfinite(z)) throw new NumberFormatException(name);
+        return z;
+    }
+
+    private boolean liveZeige(int nr, HdrBild b, RectF ort) {
+        if (!liveGilt(nr)) {
+            b.freigeben();
+            return false;
+        }
+        HdrBild alt = liveBild;
+        boolean neu = liveDa == 0;
+        liveDa = nr;
+        liveBild = b;
+        live.setze(b, ort);
+        live.setVisibility(android.view.View.VISIBLE);
+        if (alt != null) alt.freigeben();
+        if (neu) licht();
+        return true;
+    }
+
+    /** @return null, wenn das Bild schon überholt ist */
+    private HdrBild lies(int nr, InputStream in, int w, int h, int gw, int gh, JSONObject gain) throws IOException, JSONException {
+        if (!liveGilt(nr)) return null;
+        byte[] p = new byte[4 * Math.max(w * h, gw * gh)];
+        Bitmap bild = null;
+        Bitmap karte = null;
+        HdrBild fertig = null;
+        try {
+            if ((bild = lies(nr, in, w, h, p)) != null && (karte = lies(nr, in, gw, gh, p)) != null) fertig = HdrBild.fertig(bild, karte, gain);
+            return fertig;
+        } finally {
+            if (fertig == null) {
+                if (bild != null) bild.recycle();
+                if (karte != null) karte.recycle();
+            }
+        }
+    }
+
+    private Bitmap lies(int nr, InputStream in, int w, int h, byte[] p) throws IOException {
+        int n = w * h * 4;
+        for (int ab = 0, r; ab < n; ab += r) {
+            if (!liveGilt(nr)) return null;
+            r = in.read(p, ab, Math.min(65536, n - ab));
+            if (r < 0) throw new EOFException("Das Bild ist nicht vollständig");
+        }
+        Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888, false, ColorSpace.get(ColorSpace.Named.SRGB));
+        b.copyPixelsFromBuffer(ByteBuffer.wrap(p, 0, n));
+        return b;
     }
 
     // ---- Feste Bildschirmhelligkeit ----

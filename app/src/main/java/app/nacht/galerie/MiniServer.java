@@ -36,6 +36,8 @@ final class MiniServer {
         final InputStream daten;
         final long laenge;
         boolean merken;
+        /** Das Original hat ein HDR-Zusatzbild, das hier fehlt. Der Editor holt es dann über kern/gain. */
+        boolean ohneHdr;
         /** Gesetzt, wenn die Quelle den Bereich schon selbst ausgeschnitten hat (Videos von Immich). */
         String bereich;
 
@@ -192,6 +194,7 @@ final class MiniServer {
             k.append("Content-Type: ").append(a.typ).append("\r\nContent-Length: ").append(zahl).append("\r\nAccept-Ranges: bytes\r\n");
             k.append("X-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\n");
             k.append(a.merken ? "Cache-Control: private, max-age=31536000, immutable\r\n" : "Cache-Control: no-store\r\n");
+            if (a.ohneHdr) k.append("X-Ohne-Hdr: 1\r\n");
             if (a.bereich != null) k.append("Content-Range: ").append(a.bereich).append("\r\n");
             else if (code == 206) k.append("Content-Range: bytes ").append(von).append('-').append(bis).append('/').append(a.laenge).append("\r\n");
             if (code == 416) k.append("Content-Range: bytes */").append(a.laenge).append("\r\n");
@@ -236,6 +239,7 @@ final class MiniServer {
 
     /** Liest höchstens so viele Bytes, wie der Aufruf angekündigt hat. */
     private static final class Begrenzt extends FilterInputStream {
+        private static final String ABGEBROCHEN = "Die Übertragung wurde abgebrochen";
         private long rest;
 
         Begrenzt(InputStream in, long rest) {
@@ -247,7 +251,8 @@ final class MiniServer {
         public int read() throws IOException {
             if (rest <= 0) return -1;
             int c = in.read();
-            if (c >= 0) rest--;
+            if (c < 0) throw new EOFException(ABGEBROCHEN);
+            rest--;
             return c;
         }
 
@@ -255,7 +260,9 @@ final class MiniServer {
         public int read(byte[] b, int o, int n) throws IOException {
             if (rest <= 0) return -1;
             int r = in.read(b, o, (int) Math.min(n, rest));
-            if (r > 0) rest -= r;
+            // Sonst sähe eine abgebrochene Übertragung wie ein vollständiges Bild aus
+            if (r < 0) throw new EOFException(ABGEBROCHEN);
+            rest -= r;
             return r;
         }
 

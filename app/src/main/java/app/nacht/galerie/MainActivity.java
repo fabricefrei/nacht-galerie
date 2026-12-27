@@ -31,9 +31,11 @@ import android.widget.FrameLayout;
 import android.widget.Toast;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 public class MainActivity extends Activity implements Medien.Fenster {
@@ -45,6 +47,7 @@ public class MainActivity extends Activity implements Medien.Fenster {
     private final Runnable melden = () -> js("window.neuLaden&&neuLaden()");
     private volatile CompletableFuture<Boolean> offen;
     private volatile CompletableFuture<Uri> dateiOffen;
+    private Medien medien;
     private MiniServer server;
     private WebView web;
     private HdrSteuerung hdr;
@@ -67,7 +70,7 @@ public class MainActivity extends Activity implements Medien.Fenster {
         super.onCreate(zustand);
         getWindow().setDecorFitsSystemWindows(false);
         try {
-            Medien medien = new Medien(this, this);
+            medien = new Medien(this, this);
             server = new MiniServer(medien);
             hdr = new HdrSteuerung(this, medien, this::js);
         } catch (IOException e) {
@@ -112,6 +115,7 @@ public class MainActivity extends Activity implements Medien.Fenster {
         FrameLayout rahmen = new FrameLayout(this);
         rahmen.setBackgroundColor(Color.BLACK);
         rahmen.addView(hdr.flaeche, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        rahmen.addView(hdr.live, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         rahmen.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         rahmen.setOnApplyWindowInsetsListener((v, i) -> {
             Insets r = i.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
@@ -222,9 +226,13 @@ public class MainActivity extends Activity implements Medien.Fenster {
 
     @Override
     public String status() {
-        boolean hdr = Build.VERSION.SDK_INT >= 34 && getDisplay() != null && getDisplay().isHdr();
         boolean ohne = Build.VERSION.SDK_INT >= 31 && MediaStore.canManageMedia(this);
-        return "{\"darf\":" + darfLesen() + ",\"alles\":" + darfAlles() + ",\"ohneNachfrage\":" + ohne + ",\"kannOhne\":" + (Build.VERSION.SDK_INT >= 31) + ",\"ort\":" + hat(Manifest.permission.ACCESS_MEDIA_LOCATION) + ",\"hdr\":" + hdr + "}";
+        return "{\"darf\":" + darfLesen() + ",\"alles\":" + darfAlles() + ",\"ohneNachfrage\":" + ohne + ",\"kannOhne\":" + (Build.VERSION.SDK_INT >= 31) + ",\"ort\":" + hat(Manifest.permission.ACCESS_MEDIA_LOCATION) + ",\"hdr\":" + HdrSteuerung.geht(this) + "}";
+    }
+
+    @Override
+    public MiniServer.Antwort hdrLive(Map<String, String> f, InputStream inhalt) throws Exception {
+        return hdr.live(f, inhalt);
     }
 
     /** Griffe und Regler im Editor von der Zurück-Geste ausnehmen: je Stelle Mitte und halbe Höhe in dp. Android erlaubt je Seite höchstens 200 dp. */
@@ -436,6 +444,7 @@ public class MainActivity extends Activity implements Medien.Fenster {
         if (d != null) d.complete(null);
         if (server != null) server.stopp();
         if (hdr != null) hdr.ende();
+        if (medien != null) new Thread(medien::ende, "kern").start();
         if (web != null) web.destroy();
         super.onDestroy();
     }

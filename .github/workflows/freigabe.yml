@@ -59,13 +59,16 @@ jobs:
           f=$(sha256sum "$ordner/nacht.cer" | cut -c1-64)
           echo "Schlüssel und Passwort passen zusammen. Fingerabdruck: $f" | tee -a "$GITHUB_STEP_SUMMARY"
 
-  freigabe:
+  # Baut ohne Signatur und ohne Schreibrecht. Dabei läuft viel fremder Code (Gradle, Rust-Pakete), darum auf einer eigenen Maschine:
+  # Den Schlüssel bekommt erst der nächste Schritt zu sehen, dort läuft nichts davon.
+  bauen:
     if: ${{ !inputs.nur_schluessel && (inputs.probe || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) }}
     runs-on: ubuntu-24.04
-    environment: freigabe
-    timeout-minutes: 30
+    timeout-minutes: 45
     permissions:
-      contents: write
+      contents: read
+    outputs:
+      v: ${{ steps.version.outputs.v }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -97,13 +100,51 @@ jobs:
           fi
           echo "v=$v" >> "$GITHUB_OUTPUT"
 
-      # Der Bau sieht den Schlüssel nicht, er entsteht ohne Signatur
+      # Für den Rechenkern: Rust in der Version aus kern/rust-toolchain.toml und immer dasselbe NDK
+      - name: Rust und NDK holen
+        run: |
+          set -euo pipefail
+          (cd kern && rustup toolchain install && rustc --version)
+          ndk=28.2.13676358
+          [ -d "$ANDROID_HOME/ndk/$ndk" ] || (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$ndk" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$ndk" >> "$GITHUB_ENV"
+
+      - name: Rechenkern prüfen
+        run: cargo test --locked
+        working-directory: kern
+
       - name: Bauen
         run: ./gradlew --no-daemon assembleRelease
 
+      - name: Unsignierte APK weitergeben
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigniert
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          retention-days: 1
+          if-no-files-found: error
+
+  freigabe:
+    needs: bauen
+    runs-on: ubuntu-24.04
+    environment: freigabe
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Unsignierte APK holen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name unsigniert --dir unsigniert
+
       - name: Signieren und prüfen
         env:
-          V: ${{ steps.version.outputs.v }}
+          V: ${{ needs.bauen.outputs.v }}
           NACHT_JKS_BASE64: ${{ secrets.NACHT_JKS_BASE64 }}
           NACHT_PASSWORT: ${{ secrets.NACHT_PASSWORT }}
         run: |
@@ -113,16 +154,17 @@ jobs:
           ordner=$(mktemp -d)
           trap 'rm -rf "$ordner"' EXIT
           (umask 077; printf %s "$NACHT_JKS_BASE64" | base64 --decode --ignore-garbage > "$ordner/nacht.jks")
-          "$werkzeug/zipalign" -c 4 app/build/outputs/apk/release/app-release-unsigned.apk
+          "$werkzeug/zipalign" -c -P 16 4 unsigniert/app-release-unsigned.apk
           "$werkzeug/apksigner" sign --ks "$ordner/nacht.jks" --ks-key-alias nacht --ks-pass env:NACHT_PASSWORT --key-pass env:NACHT_PASSWORT \
             --lineage signatur/nachweis.bin --rotation-min-sdk-version 30 --v1-signing-enabled false --v2-signing-enabled false \
-            --out "nacht-galerie-$V.apk" app/build/outputs/apk/release/app-release-unsigned.apk
+            --out "nacht-galerie-$V.apk" unsigniert/app-release-unsigned.apk
           ist=$("$werkzeug/apksigner" verify --print-certs "nacht-galerie-$V.apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
           kette=$("$werkzeug/apksigner" lineage --in "nacht-galerie-$V.apk" --print-certs | sed -n 's/^Signer #[0-9]* in lineage certificate SHA-256 digest: //p' | tr '\n' ' ')
           if [ "$ist" != "$FINGERABDRUCK" ] || [ "$kette" != "$FINGERABDRUCK_ALT $FINGERABDRUCK " ]; then
             rm -f "nacht-galerie-$V.apk"
             echo "::error::Falscher Schlüssel oder Nachweis, diese Version liesse sich nicht über die bisherige installieren"; exit 1
           fi
+          "$werkzeug/zipalign" -c -P 16 4 "nacht-galerie-$V.apk"
 
       - name: Probe beim Lauf ablegen
         if: inputs.probe
@@ -137,7 +179,7 @@ jobs:
         if: ${{ !inputs.probe }}
         env:
           GH_TOKEN: ${{ github.token }}
-          V: ${{ steps.version.outputs.v }}
+          V: ${{ needs.bauen.outputs.v }}
         run: |
           gh release create "v$V" "nacht-galerie-$V.apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Nacht Galerie $V" --notes "Auf dem Handy öffnen und über die bisherige Version installieren. Was neu ist, steht im Verlauf in LIESMICH.md."

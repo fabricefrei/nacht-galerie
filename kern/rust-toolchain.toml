@@ -1,0 +1,5 @@
+# Feste Version, damit jeder Bau dasselbe ergibt. rustup holt sie beim ersten Mal selbst.
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
+targets = ["aarch64-linux-android", "x86_64-linux-android"]
