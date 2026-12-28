@@ -1,6 +1,6 @@
 {
   "status": "live",
-  "version": "1.13",
+  "version": "1.14",
   "summary": "Fotos vom Handy und vom eigenen Immich-Server an einem Ort, mit Bildeditor.",
   "description": "Eine Galerie für Android, die Fotos und Videos vom Handy und vom eigenen Immich-Server zusammen zeigt. Alben, Personen, Karte und Suche sind dabei, und neue Aufnahmen lädt sie auf Wunsch von selbst zu Immich hoch.\n\nBearbeiten geht direkt in der App: zuschneiden, Licht und Farbe, eigene Filter, Flecken entfernen, Videos schneiden und RAW-Dateien entwickeln. HDR-Fotos bleiben dabei HDR.\n\nLäuft auch ganz ohne Immich. Braucht Android 11 oder neuer.",
   "color": "#0a6fdb",

@@ -1,5 +1,1 @@
-Die Bearbeitung ist für alle Fotos gleich aufgebaut: Zuschnitt, Licht, Farbe, Filter und Werkzeuge. RAW-Fotos werden besser entwickelt.
-HDR bleibt beim Bearbeiten erhalten und lässt sich mit «Leuchten» stärker oder schwächer stellen.
-Graupunkt und Farbsäume gibt es jetzt für jedes Foto, eigene Filter haben eine Stärke.
-Im geteilten Bildschirm und in kleinen Fenstern lässt sich ein Foto jetzt gut bearbeiten.
-Die Sonne beim Foto schaltet HDR mit einem Tipp ein und aus. Lange gedrückt zeigt sie die Helligkeit.
+Mit sehr grosser Schrift passen der HDR-Knopf und die Leiste unter dem Foto wieder.
