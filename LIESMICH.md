@@ -10,6 +10,7 @@ Wir arbeiten zu zweit an der App. Hier steht, wer wann was gemacht hat, das Neue
 
 | Datum | Wer | Was |
 |---|---|---|
+| 29.12.2026 | Dirk | Bei grosser Schrift ragt die Zahl am Kommentarknopf, am Filterknopf der Suche und an den Bildern auf der Karte nicht mehr aus dem blauen Punkt |
 | 29.12.2026 | Dirk | Bei grosser Schrift und schmalem Bildschirm steht das Datum über dem Foto gekürzt da («Do, 24. Dez.»), statt unter den HDR-Knopf zu rutschen. Der Hinweis im Kommentarfeld heisst «Kommentar» und hat so immer Platz |
 | 28.12.2026 | Dirk | Version 1.14 (Code 20): Zwei Mängel bei grösster Schrift behoben. «HDR» unter der Sonne wächst nicht mehr mit, und «Bearbeiten» und «Löschen» stossen auf schmalen Handys nicht mehr aneinander |
 | 27.12.2026 | Dirk | HDR direkt beim Foto bedienen, wie in der Fassung 1.11 der anderen Person: Jedes HDR-Foto hat in der Grossansicht neben den Details eine Sonne mit «HDR», ein Tipp schaltet HDR ein oder aus. Die feste Bildschirmhelligkeit mit Regler und Wert in Nits steht in den Details des Fotos, langes Drücken auf die Sonne öffnet sie direkt. Die langen Erklärtexte dazu entfallen, auch in den Einstellungen. Die Schalter unter «Allgemein» bleiben und zeigen denselben Stand. Der HDR-Knopf erscheint auch, wenn HDR ausgeschaltet ist, dafür sucht die App das HDR in jedem geöffneten Foto |
